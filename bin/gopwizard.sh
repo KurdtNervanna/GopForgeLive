@@ -211,13 +211,14 @@ ${GFL_MODEL_NOTE:+Model note: $GFL_MODEL_NOTE
 }${blnote}
 
 Next screen ranks the ROMs for this card:
-  ✓ suitable   ⚠ caution   ✗ won't work on this model
+  ✓ suitable   · usable, see note   ⚠ caution   ✗ won't work on this model
+Only EG / EG91 (EnableGop) firmware shows the boot picker by itself.
 ✗ ROMs (a method known-broken on this model, e.g. EG2 on iMac10,1 A1312)
 are BLOCKED unless the Expert override is on."
 
   # Build the ranked candidate menu.
   local items=(); local f l
-  while IFS=$'\t' read -r f l; do items+=("$f" "$l"); done < <(card_menu_items "$card")
+  while IFS=$'\t' read -r f l; do items+=("$f" "$l"); done < <(card_menu_items "$card" "$dev")
   items+=("__BROWSE__" "» Browse the entire ROM library instead")
   local pick; pick="$(ui_menu "ROMs for $cname" "Choose a ROM to flash." "${items[@]}")" || return 0
 
@@ -232,7 +233,7 @@ are BLOCKED unless the Expert override is on."
 "${pmethod^^} is known-broken on ${GFL_MODEL_KEY:-$GFL_MAC_MODEL}
 (e.g. EG2 gives a white screen on the iMac10,1 A1312 27\").
 
-Pick a GOP or EG ROM instead. (This block can only be bypassed via the
+Pick an EG (EnableGop) ROM instead. (This block can only be bypassed via the
 Expert override on the main menu.)"
       return 0 ;;
     esac

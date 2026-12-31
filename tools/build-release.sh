@@ -25,7 +25,7 @@ GRML_FLASH_SHA256="${GRML_FLASH_SHA256:-1138ea67cea2bf9c3b2ec00e23e653745533f06d
 LIBDMG_REPO="https://github.com/fanquake/libdmg-hfsplus.git"
 LIBDMG_COMMIT="1cc791e4173da9cb0b0cc16c5a1aaa25d5eb5efa"
 APT_PKGS="squashfs-tools rsync gdisk fatresize dmg2img xorriso mtools dosfstools debootstrap git curl
-          ca-certificates jq python3 perl xz-utils cmake build-essential zlib1g-dev util-linux"
+          ca-certificates jq python3 perl xz-utils cmake build-essential zlib1g-dev util-linux bsdextrautils"
 
 while [ $# -gt 0 ]; do
   case "$1" in
@@ -56,13 +56,22 @@ if [ "$DEPS" = 1 ]; then
   ok "build tools installed"
   [ "$DEPS_ONLY" = 1 ] && exit 0
 fi
-for t in mksquashfs rsync sgdisk fatresize dmg2img xorriso mmd mkfs.vfat debootstrap git curl jq python3 xz cmake losetup; do
+for t in mksquashfs rsync sgdisk fatresize dmg2img xorriso mmd mkfs.vfat debootstrap git curl jq python3 xz cmake losetup hexdump; do
   command -v "$t" >/dev/null 2>&1 || die "missing tool: $t (run with --install-deps)"
 done
 
 VERSION="$(sed -nE 's/^GFL_VERSION="([^"]+)".*/\1/p' "$REPO/bin/lib/bootstrap.sh")"
 [ -n "$VERSION" ] || die "couldn't read GFL_VERSION from bin/lib/bootstrap.sh"
 NAME="gopforge-live-$VERSION"
+# this version's CHANGELOG section, unwrapped (GitHub turns every line end into a line break)
+WHATSNEW="$(python3 - "$REPO/CHANGELOG.md" "$VERSION" <<'PY'
+import re, sys
+parts = re.split(r"(?m)^## (\S+).*\n", open(sys.argv[1], encoding="utf-8").read())
+text = dict(zip(parts[1::2], parts[2::2])).get(sys.argv[2], "").strip()
+print(re.sub(r"(?<!\n)\n *(?=[^\s#|-])", " ", text))
+PY
+)"
+[ -n "${WHATSNEW//[[:space:]]/}" ] || die "CHANGELOG.md has no section for $VERSION"
 mkdir -p "$OUT" "$WORK"
 rm -f "$OUT/$NAME".* "$OUT/SHA256SUMS.txt" "$OUT/RELEASE-NOTES.md"
 echo "$VERSION" >"$OUT/VERSION"
@@ -72,6 +81,8 @@ step "fetching GopForge + EnableGop tooling"
 (cd "$REPO" && bash tools/fetch-vendor.sh)
 step "fetching the IMAC-EFI-BOOT-SCREEN ROM library"
 (cd "$REPO" && bash tools/fetch-roms.sh)
+step "vBiosInsert.sh and its Linux tools"
+bash "$REPO/tools/vbiosinsert-linux/build.sh"
 step "building the Linux EnableGop injector"
 CHROOT="${CHROOT:-$WORK/bookworm}" bash "$REPO/tools/dxeinject-linux/build.sh"
 
@@ -118,6 +129,9 @@ step "checksums + notes"
  echo "$img_sha  $NAME.img (uncompressed, after xz -d)" >>SHA256SUMS.txt)
 mib(){ echo $(( $(stat -c %s "$OUT/$1") / 1048576 )); }
 cat >"$OUT/RELEASE-NOTES.md" <<EOF
+## What's new in $VERSION
+$WHATSNEW
+
 ## Which file do I need?
 
 | File | Use it to | Size |
@@ -134,6 +148,7 @@ memory until you choose **Save to USB…** (sidebar, or the text wizard's menu) 
 a FAT32 or exFAT USB drive. Nothing is flashed until your backups are saved there.
 
 Built $([ -n "${GITHUB_ACTIONS:-}" ] && echo "by GitHub Actions ")from \`$(git -C "$REPO" rev-parse --short HEAD 2>/dev/null || echo unknown)\` on GRML-FLASH $(basename "$(dirname "$GRML_FLASH_URL")").
+Graphics firmware: [IMAC-EFI-BOOT-SCREEN](https://github.com/Ausdauersportler/IMAC-EFI-BOOT-SCREEN) by Ausdauersportler, unmodified, commit \`$(git -C "$REPO/vendor/imac-efi-boot-screen" rev-parse HEAD)\`.
 
 ### SHA-256
 \`\`\`

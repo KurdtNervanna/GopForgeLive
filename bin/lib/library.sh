@@ -89,33 +89,51 @@ matrix_find_cards() { # deviceid gpu_name
 }
 
 # Suitability marker for one rom given the current model profile.
-#   ✓ good   ⚠ caution   ✗ will not work
-_rom_marker() { # method panel
-  local method="$1" rpanel="$2"
+#   ✓ good   · usable, but not the pick   ⚠ caution   ✗ will not work
+# romdev is the PCI id a rom is built for, when the card comes with more than one;
+# gpudev is the installed card's. picker=true: an EG2 rom with its helper drivers inside.
+_rom_marker() { # method panel [picker] [romdev] [gpudev]
+  local method="$1" rpanel="$2" picker="${3:-}" romdev="${4:-}" gpudev="${5:-}"
   # forbidden method on this model (e.g. eg2 on iMac10,1 A1312)
   case ",$GFL_FORBID," in *",$method,"*) echo "✗ ${method^^} broken on this model"; return;; esac
+  if [ -n "$romdev" ] && [ -n "$gpudev" ] && [ "${romdev,,}" != "${gpudev,,}" ]; then
+    echo "⚠ Made for PCI ID $romdev, this card is $gpudev"; return; fi
   # iMac9,1 needs eg91
   if [ "$GFL_DRIVER" = eg91 ] && [ "$method" != eg91 ]; then echo "⚠ iMac9,1 wants EnableGop91"; return; fi
   if [ "$method" = eg91 ] && [ "$GFL_DRIVER" != eg91 ]; then echo "· EnableGop91 (only needed on iMac9,1)"; return; fi
-  # panel mismatch
+  # panel mismatch: eDP and LVDS firmware are not interchangeable
   if [ "$rpanel" = lvds ] && [ "$GFL_PANEL" = edp ]; then echo "· LVDS variant (eDP model — not needed)"; return; fi
+  if [ "$rpanel" != lvds ] && [ "$GFL_PANEL" = lvds ]; then echo "⚠ eDP version — this iMac has an LVDS display"; return; fi
+  # only EnableGop firmware shows the Mac boot picker by itself
+  case "$method" in
+    gop) echo "· No boot picker by itself (needs OpenCore)"; return;;
+    eg2) [ "$picker" = true ] || { echo "· No boot picker by itself (needs CoreEG2)"; return; };;
+    uga) echo "· Boot screen on HDMI only"; return;;
+  esac
   echo "✓ suitable"
+}
+
+# Sort key for a rom, best first: firmware that shows the boot picker, then the rest.
+_rom_rank() { # method marker
+  local rank=5
+  case "$1" in eg|eg91) rank=0;; eg2) rank=1;; gop) rank=2;; uga) rank=3;; esac
+  case "$2" in ✗*) rank=$((rank+30));; ⚠*) rank=$((rank+20));; ·*) rank=$((rank+10));; esac
+  # firmware for the other display type or model goes below everything that fits
+  case "$2" in "· LVDS"*|"· EnableGop91"*) rank=$((rank+5));; esac
+  echo "$rank"
 }
 
 # Emit whiptail menu pairs (tag=relfile, item=label) for a card's roms,
 # ranked best-first for the current model. Only lists roms present in the library.
-card_menu_items() { # cardjson  -> prints: <relfile>\n<label>\n ... (pairs)
+card_menu_items() { # cardjson [gpu_device]  -> prints: <relfile>\n<label>\n ... (pairs)
   local card="$1"
   local lvds; lvds="$(jq -r '.lvds // "unknown"' <<<"$card")"
-  # method rank: gop=0 eg2=1 eg91=1 eg=2 uga=3
-  jq -r '.roms[] | [.file, (.method//""), (.panel//""), (.mem//""), (.vram//""), (.note//"")] | join("\u001f")' <<<"$card" |
-  while IFS=$'\x1f' read -r file method panel mem vram note; do
+  jq -r '.roms[] | [.file, (.method//""), (.panel//""), (.mem//""), (.vram//""), (.note//""), (.picker//""|tostring), (.device//"")] | join("\u001f")' <<<"$card" |
+  while IFS=$'\x1f' read -r file method panel mem vram note picker romdev; do
     local abs; abs="$(resolve_rom "$file" || true)"
     [ -n "$abs" ] || continue                        # skip roms not fetched
-    local marker; marker="$(_rom_marker "$method" "$panel")"
-    local rank=5
-    case "$method" in gop) rank=0;; eg2) rank=1;; eg91) rank=1;; eg) rank=2;; uga) rank=3;; esac
-    case "$marker" in ✗*) rank=$((rank+10));; ⚠*) rank=$((rank+5));; esac
+    local marker; marker="$(_rom_marker "$method" "$panel" "$picker" "$romdev" "${2:-}")"
+    local rank; rank="$(_rom_rank "$method" "$marker")"
     local extra=""
     [ -n "$mem" ]  && extra+=" mem:$mem"
     [ -n "$vram" ] && extra+=" vram:$vram"

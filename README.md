@@ -19,15 +19,20 @@ Built for two kinds of Mac, and nothing else:
 > appears, so you can flash the card with the screen working. See
 > [Swapped the GPU in an iMac?](#swapped-the-gpu-in-an-imac-flash-it-here-first)
 
-> ⚠️ **Status: `0.5.0-beta`.** The USB stick boots straight into the app on a real Mac Pro
-> 5,1 and a 27" iMac12,2, and reads/backs up firmware on real hardware. The new DVD boots
-> and saves to USB in a virtual machine but hasn't been tried in a real Mac's drive yet. Its Linux EnableGop
-> injector produces a DXE volume byte-identical to dosdude1's DXEInject on a real
-> MacPro5,1 Boot ROM, and the 4,1→5,1 Crossflash rebuild reproduces a real 5,1's Boot ROM
-> exactly (apart from the emptied NVRAM and the template's stores and checksums). **No
-> firmware has yet been flashed by GopForge-Live on real hardware** — treat flashing as
-> experimental, follow [docs/TESTING.md](docs/TESTING.md), and don't flash a machine you
-> can't recover ([docs/RECOVERY.md](docs/RECOVERY.md)).
+> **Status: `0.6.0`** ([what's new](CHANGELOG.md))**.**
+>
+> - **iMac graphics firmware: out of beta.** A user has successfully updated an RX 480
+>   in an iMac11,1 with it. Other cards use the same steps but
+>   haven't all been tried, so keep your backup and read [docs/RECOVERY.md](docs/RECOVERY.md).
+> - **Mac Pro Boot ROM (Add GOP cMP) and 4,1→5,1 Crossflash: still experimental.** The
+>   EnableGop injector's output matches dosdude1's DXEInject byte for byte, and the
+>   rebuild reproduces a real 5,1's Boot ROM (apart from the emptied NVRAM and the
+>   template's stores and checksums), but no Boot ROM flash has been confirmed on real
+>   hardware yet. Follow [docs/TESTING.md](docs/TESTING.md) and don't flash a Mac you
+>   can't recover.
+> - **Firmware you build on the Advanced page: untested on real cards.** Flashing it needs
+>   Expert Mode.
+> - **DVD:** boots and saves to USB in a virtual machine; not yet tried in a real Mac's drive.
 
 GopForge-Live is a guided app (with a text-mode fallback) that runs inside the
 [GRML-FLASH](https://github.com/Ausdauersportler/GRML-FLASH) live environment and
@@ -50,12 +55,16 @@ GPU:
 1. Download from [**Releases**](https://github.com/KurdtNervanna/GopForgeLive/releases):
    - **USB stick (recommended):** `gopforge-live-<version>.img.xz`. Write it to a stick of
      2 GB or more with [balenaEtcher](https://etcher.balena.io/), which reads the `.xz`
-     directly. This erases the stick.
+     directly. This erases the stick, so if you're updating, copy the `gopforge-live`
+     folder with your backups off it first.
    - **DVD:** `gopforge-live-<version>.iso` to burn from Windows or Linux, or
      `gopforge-live-<version>.dmg` to burn on a Mac. It's about 1 GB, so use a DVD±R (a
      700 MB CD is too small).
-2. Boot the Mac holding **⌥ Option** and pick **EFI Boot**. The app starts by itself.
-3. Follow [docs/TESTING.md](docs/TESTING.md). It walks you through backing up before
+2. Plug in a **wired USB keyboard**, and a wired mouse if you have one. Bluetooth isn't
+   supported, so a Magic Mouse won't work, but
+   [the keyboard alone is enough](docs/INSTALL.md#before-you-start-keyboard-and-mouse).
+3. Boot the Mac holding **⌥ Option** and pick **EFI Boot**. The app starts by itself.
+4. Follow [docs/TESTING.md](docs/TESTING.md). It walks you through backing up before
    anything is flashed.
 
 **Booting from a DVD?** A disc can't be written to, so backups and the log stay in memory
@@ -71,7 +80,7 @@ working, but its firmware doesn't support the Mac's pre-boot display. macOS ofte
 drive the internal panel with it either. You don't need another computer or an external
 monitor to fix that. GopForge-Live brings the screen up itself:
 
-1. Plug in the GopForge-Live USB and disconnect any other external drives.
+1. Plug in the GopForge-Live USB and a wired USB keyboard (no Bluetooth), and disconnect any other external drives.
 2. Power on holding **⌥ Option**. The Startup Manager is running even though the screen
    is dark. After about 10 seconds press **→** then **Return** to pick the USB (it
    normally sits to the right of the internal disk).
@@ -98,8 +107,8 @@ is fitted. As a last resort, GRML-FLASH accepts SSH over Ethernet (see its
 
 The USB boots straight into a full-screen, macOS-style app (Firefox kiosk + a local
 Python backend over the same engine as the text wizard): a device overview, guided
-**Add GOP cMP**, **4,1→5,1 Crossflash** and **Graphics Card** flows with live progress, backups, the ROM library
-and an activity log. It falls back to the text wizard automatically if graphics can't
+**Add GOP cMP**, **4,1→5,1 Crossflash** and **Graphics Card** flows with live progress,
+backups, the ROM library, an activity log, and an **Advanced** page for firmware builders. It falls back to the text wizard automatically if graphics can't
 start. See [docs/GUI.md](docs/GUI.md) — including `dev/run-gui-dev.sh`, which runs the
 app against simulated hardware on any Linux/WSL box.
 
@@ -109,6 +118,10 @@ Also on the stick:
   devices, Wi-Fi, Bluetooth, disks with SMART health, sensors and EFI boot entries, saved
   to `gopforge-live/reports/` on the USB.
 - **Graphics-card firmware backups on a Mac Pro**, too (flashing a card stays iMac-only).
+- **Advanced** *(only for people who build firmware)*: strip the legacy code from older AMD
+  firmware with Ausdauersportler's `vbios-strip` and add EnableGop with OpenCore's
+  `vBiosInsert.sh`. The result is untested, so flashing it needs Expert Mode. See
+  [docs/GUI.md](docs/GUI.md#advanced-build-graphics-firmware).
 - **Back Up for Submission**: an iMac card the library doesn't cover gets its firmware
   and a README with its IDs saved to `gopforge-live/submissions/`, and **Post on
   MacRumors…** opens the iMac graphics-upgrade thread so you can attach it (Ethernet needed).
@@ -127,7 +140,12 @@ Also on the stick:
 | iMac 2009–2011 — graphics firmware | |
 |---|---|
 | ![iMac12,2 overview in light mode](docs/screenshots/overview-imac-light.png) | ![Firmware ranked for the iMac's display and card](docs/screenshots/gpu-firmware.png) |
-| **Overview** (light mode) — the model, display type and card are detected. | **Firmware** — ranked for this exact iMac and card; anything that can't work is locked. |
+| **Overview** (light mode) — the model, display type and card are detected. | **Firmware** — ranked for this exact iMac and card (EnableGop first); anything that can't work is locked. |
+
+| Advanced — for people who build firmware | |
+|---|---|
+| ![The Advanced page, locked behind a warning](docs/screenshots/advanced-locked.png) | ![EnableGop added to a library file](docs/screenshots/advanced-build.png) |
+| **Locked by default** — it points everyone else to Graphics Card. | **Build** — strips if needed, adds EnableGop and checks the new file. |
 
 <sub>Screenshots are of the real app running on its built-in simulated hardware
 (`dev/run-gui-dev.sh`), captured with `py dev/screenshots.py`.</sub>
@@ -168,12 +186,20 @@ older crossflashes leave behind. You can add EnableGop in the same step.
 ### iMac 2009–2011 — graphics firmware (MXM upgrades)
 
 The app picks firmware for your exact iMac and card from the
-[IMAC-EFI-BOOT-SCREEN](https://github.com/Ausdauersportler/IMAC-EFI-BOOT-SCREEN) library.
+[IMAC-EFI-BOOT-SCREEN](https://github.com/Ausdauersportler/IMAC-EFI-BOOT-SCREEN) library
+by Ausdauersportler. His files are included exactly as he published them: every build
+compares them byte for byte, and a daily check opens an issue here when he changes them, so
+the next release can pick them up.
 
-- **GOP** is native UEFI GOP firmware (preferred).
-- **EG2** and **EG** are firmware with EnableGop built in. EG works on every supported iMac.
-- **EG91** is the variant the iMac9,1 needs.
-- **UGA** is the legacy boot screen.
+- **EG** is GOP firmware with the EnableGop driver built in. It's the only kind that shows
+  the Mac boot picker by itself, so the app recommends it first. eDP and LVDS versions
+  aren't interchangeable.
+- **EG91** is the EnableGop variant the iMac9,1 needs.
+- **GOP** has AMD's UEFI driver only. There's no boot picker unless you use OpenCore or
+  add EnableGop to the iMac's own firmware.
+- **EG2** uses Apple's own EG2 driver. Most of these need Apple's CoreEG2 driver in the iMac's
+  firmware or in OpenCore as well.
+- **UGA** is the legacy boot screen, on HDMI only.
 
 "LVDS iMacs" are the iMac9,1 and the 21.5" iMac10,1 (A1311). Polaris and Navi cards have
 no LVDS output, so on those iMacs they can't show the internal boot screen.
@@ -187,7 +213,7 @@ iMac and card need one.
 <!-- compat:start -->
 | Card | Chip | PCI ID | Firmware types | LVDS iMacs | 27″ backlight add-on | Notes |
 |---|---|---|---|---|---|---|
-| AMD FirePro M4000 | GCN1 | `1002:682d` | GOP, EG2, EG, UGA | ✓ | — | Good low-power card, works down to iMac9,1. |
+| AMD FirePro M4000 | GCN1 | `1002:682d` | GOP, EG2, EG, EG91, UGA | ✓ | — | Good low-power card, works down to iMac9,1. |
 | AMD FirePro M5100 | GCN1 | `1002:6821` | GOP, EG2, EG, EG91, UGA | ✓ | — | Match the memory vendor (Elpida/Samsung vs Hynix AFR/BFR/AFS) to your card. A wrong memory ROM can corrupt VRAM training. |
 | AMD FirePro M6000 | GCN1 | `1002:6825` | GOP, EG2, EG, EG91, UGA | ✓ | — |  |
 | AMD FirePro M6100 | GCN2 | `1002:6640` | EG, EG91 | ✓ | **Needed** | Runs hot — overheats the iMac9,1 under load. Match the memory vendor. Only EnableGop (EG) ROMs are published for this card. |
@@ -204,6 +230,7 @@ iMac and card need one.
 | AMD Radeon Pro RX470 | GCN4-Polaris | `1002:67df` | GOP, EG2 | ✗ (eDP only) | — | Device 67df is shared with RX480/570/580/590 — confirm this is an RX470 mobile before flashing. Polaris: eDP iMacs only. |
 | AMD Radeon Pro RX480 | GCN4-Polaris | `1002:67df` | GOP, EG2, EG | ✗ (eDP only) | — | Device 67df is shared with RX470/570/580/590 — confirm the exact board. Polaris: eDP iMacs only. |
 | AMD Radeon Pro RX5500XT | RDNA1 | `1002:7340` | EG2, EG | ✗ (eDP only) | **Needed** | Navi. In macOS, brightness control needs the legacy-vBIOS SSDT/DeviceProperties mod (upstream README, note 4); on 27-inch iMacs the boot screen also… |
+| AMD Radeon RX6600M | RDNA2 | `1002:73ff` | EG | ✗ (eDP only) | — | New upstream (Dec 2026). The internal screen can stay dark until the login screen: the firmware can't switch its backlight on. Not every board boots… |
 | AMD Radeon Pro M370 | GCN1 | `1002:6820` | EG2 | — | — |  |
 | AMD Cape Verde XTA generic | GCN1 | `1002:6821` | EG2 | — | — | Generic Venus/Cape Verde XTA (device 6821) fallback. |
 | AMD Radeon HD 7950 Mac | GCN1 | `1002:679a` | UGA | — | — | Legacy UGA boot-screen ROM only. |
@@ -266,12 +293,17 @@ bin/gopwizard.sh        # text wizard (whiptail; falls back to plain prompts)
 bin/gfl-api             # JSON API over the engine (used by the GUI)
 gui/                    # graphical app: server.py, session.sh, static/ SPA, firefox/ prefs
 dev/                    # run-gui-dev.sh + mock hardware for developing off-Mac
-bin/lib/                # ui, detect, library, vbios, bootrom, safety
+bin/lib/                # ui, detect, library, vbios (+ vbios_check.py), bootrom, safety
 catalog/                # imac-boot-screen-matrix.json + SCHEMA.md (model/panel/memory rules)
 docs/                   # INSTALL / TESTING / WORKFLOW / RECOVERY / GUI / REMASTER
-tools/                  # fetch-*, dxeinject-linux, remaster-image, make-iso, build-release, release-check
+tools/                  # fetch-*, dxeinject-linux, vbiosinsert-linux, remaster-image, make-iso, build-release,
+                        #   release-check, check-roms (library = upstream's?), rom-updates (daily check)
+.github/workflows/      # release.yml (builds the images), rom-updates.yml (daily check for new ROMs)
+CHANGELOG.md            # what's new; the release notes are taken from it
 flash-usb/              # Windows/macOS/Linux USB writers + base-image fetcher
 vendor/gopforge/        # populated by tools/fetch-vendor.sh (not committed)
+vendor/vbios-strip/     # Ausdauersportler's stripper (GPL-3.0, populated by tools/fetch-roms.sh, not committed)
+vendor/vbiosinsert/     # OpenCore's vBiosInsert.sh + Linux tools (tools/vbiosinsert-linux/build.sh, not committed)
 roms/                   # full IMAC-EFI-BOOT-SCREEN vBIOS library (GPL-3.0, fetched, not committed)
 ```
 
@@ -291,6 +323,7 @@ The manual steps it automates:
 ```bash
 ./tools/fetch-vendor.sh                 # GopForge + EnableGop tooling
 ./tools/fetch-roms.sh                   # the whole IMAC-EFI-BOOT-SCREEN vBIOS library
+./tools/vbiosinsert-linux/build.sh      # vBiosInsert.sh + its Linux tools (Advanced page)
 sudo ./tools/dxeinject-linux/build.sh   # Linux DXEInject (Boot ROM patching on the USB)
 ./flash-usb/get-base-image.sh           # download the GRML-FLASH base image
 sudo ./flash-usb/write-image-linux.sh <image.img> /dev/sdX      # Linux
@@ -344,6 +377,9 @@ See [docs/INSTALL.md](docs/INSTALL.md) and [docs/WORKFLOW.md](docs/WORKFLOW.md).
   VRAM). A ✗ from a method the model *forbids* (e.g. **EG2 white-screens on iMac10,1
   A1312**) is **hard-blocked**. Where `dmidecode` is ambiguous (iMac10,1 A1311 vs
   A1312) the wizard asks which model you have first.
+- Firmware built on the **Advanced** page is untested, so it's stricter: it can be flashed
+  only in Expert Mode, onto a card with the same PCI ID, with that card's backup already on
+  a USB drive. A file that was only stripped can't be flashed at all.
 - BootROM writes require a **double confirmation**; GopForge itself refuses to
   patch anything that isn't a MacPro4,1/5,1 image. A patched BootROM may differ from
   the backup **only inside the DXE volume** — NVRAM, serial/board data, microcode and
@@ -355,8 +391,10 @@ See [docs/INSTALL.md](docs/INSTALL.md) and [docs/WORKFLOW.md](docs/WORKFLOW.md).
 ## Credits
 
 Builds on [Ausdauersportler/GRML-FLASH](https://github.com/Ausdauersportler/GRML-FLASH),
+Ausdauersportler's [IMAC-EFI-BOOT-SCREEN](https://github.com/Ausdauersportler/IMAC-EFI-BOOT-SCREEN)
+library and `vbios-strip`,
 [KurdtNervanna/GopForge](https://github.com/KurdtNervanna/GopForge),
-acidanthera's EnableGop, dosdude1's DXEInject, and
+EnableGop and `vBiosInsert.sh` by Mike Beaton from acidanthera's OpenCore, dosdude1's DXEInject, and
 [LongSoft/UEFITool](https://github.com/LongSoft/UEFITool) (the engine behind the Linux
 injector, BSD-2-Clause). Not affiliated with Apple. Bundled third-party components and
 their licenses: [THIRD-PARTY.md](THIRD-PARTY.md).

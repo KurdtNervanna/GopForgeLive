@@ -50,6 +50,8 @@ ACTIONS: dict[str, dict] = {
     "restore-gpu":    {"args": ["vendor", "index", "backup"], "hw": True, "confirm": "RESTORE"},
     "rebuild-bootrom": {"args": ["dump", "variant"], "hw": False},
     "gpu-submission": {"args": ["vendor", "index", "backup"], "hw": False},
+    "add-enablegop":  {"args": ["source", "variant"], "hw": False},   # writes a new file, never a card
+    "strip-vbios":    {"args": ["source"], "hw": False},   # writes a new file, never a card
     "write-rebuilt":  {"args": ["image", "dump"], "hw": True, "confirm": "REBUILD BOOTROM"},
     "save-usb":       {"args": ["dev"], "hw": False},     # DVD sessions: copy RAM files to a USB drive
     "eject-usb":      {"args": [], "hw": False},
@@ -195,7 +197,11 @@ def system_action(action: str) -> dict:
         threading.Timer(0.5, lambda: subprocess.run(["pkill", "-f", "firefox"], check=False)).start()
         return {"ok": True}
     if action in ("poweroff", "reboot"):
-        threading.Timer(0.8, lambda: subprocess.run(["systemctl", action], check=False)).start()
+        def go() -> None:
+            r = subprocess.run(["systemctl", action], capture_output=True, text=True, check=False)
+            if r.returncode:
+                SESSION.note(f"systemctl {action} failed ({r.returncode}): {(r.stderr or r.stdout).strip()}")
+        threading.Timer(0.8, go).start()
         return {"ok": True}
     return {"ok": False, "code": "usage", "error": f"unknown action {action}"}
 

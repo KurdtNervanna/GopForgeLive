@@ -77,7 +77,8 @@ Object.assign(actions, {
 });
 
 export function render() {
-  const b = S.backups;
+  // files made on the Advanced page aren't backups
+  const b = S.backups && { ...S.backups, files: S.backups.files.filter((f) => KIND[f.kind]) };
   const onUsb = S.status.storage.on_usb;
   const j = myJob();
   return html`<div class="page">

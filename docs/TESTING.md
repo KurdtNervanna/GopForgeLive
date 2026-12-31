@@ -65,12 +65,32 @@ mode, a CH341A on hand, and a backup copied off the USB.
 
 ## iMac 2009–2011 (GPU firmware)
 
+Use a wired USB keyboard and mouse: Bluetooth ones don't work here
+([keyboard-only keys](INSTALL.md#before-you-start-keyboard-and-mouse)).
+
 1. **Overview** shows the right iMac model. For iMac10,1 you'll be asked for the 21.5"
    or 27" version.
 2. **Graphics Card:** the right card is preselected, and the recommended firmware
    matches your display and VRAM.
 3. **Back Up Card Firmware.** Stop here for the first run, and send back the log and
    the backup file's size.
+
+An RX 480 in an iMac11,1 has been updated this way by a user. Reports about other cards are
+welcome in the
+[MacRumors thread](https://forums.macrumors.com/threads/2011-imac-graphics-card-upgrade.1596614/).
+
+## Firmware built on the Advanced page
+
+Skip this unless you build graphics firmware yourself. No file made here has been tried on a
+real card yet. Flash one only with a CH341A or a second graphics card at hand.
+
+1. **Building is safe:** open **Advanced**, pick a file, **Add EnableGop**. It only writes a new
+   file to `gopforge-live/video/Built/`.
+2. Check that file with your own tools before going further.
+3. Turn on **Expert Mode** in Settings, choose **Flash…** next to the file, and
+   **Back Up This Card**. Copy that backup to another computer as well.
+4. Flash, shut down completely, then start holding **⌥ Option**.
+5. Report the card, its memory vendor, the driver you chose and whether the picker appeared.
 
 ## Booting from the DVD
 

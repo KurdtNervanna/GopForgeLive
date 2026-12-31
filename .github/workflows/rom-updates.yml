@@ -1,0 +1,32 @@
+# Once a day: compare Ausdauersportler's ROM library with the one in our latest release
+# and keep an issue about the difference (tools/rom-updates.py). Builds and publishes nothing.
+# GitHub runs schedules from the default branch only, and pauses them in a public repository
+# after 60 days without activity (Actions › ROM library updates › Enable workflow).
+name: ROM library updates
+
+on:
+  schedule:
+    - cron: "23 5 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: rom-updates
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Fetch his library
+        run: git clone -q --single-branch https://github.com/Ausdauersportler/IMAC-EFI-BOOT-SCREEN.git "$RUNNER_TEMP/upstream"
+
+      - name: Compare with the latest release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 -B tools/rom-updates.py "$RUNNER_TEMP/upstream" "$GITHUB_REPOSITORY"

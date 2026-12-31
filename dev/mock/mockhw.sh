@@ -149,6 +149,7 @@ case "$tool" in
       -s)
         echo "AMDVBFLASH version 4.71, Copyright (c) 2020 Advanced Micro Devices, Inc."; nap 1.5
         fail_on backup && { echo "ERROR: 0FL01 Adapter not found"; exit 1; }
+        if [ -n "${GFL_MOCK_VBIOS:-}" ]; then cp "$GFL_MOCK_VBIOS" "$3"; echo "ROM contents saved to $3"; exit 0; fi
         head -c 262144 /dev/urandom > "$3"; printf 'PCIR' | dd of="$3" bs=1 seek=512 conv=notrunc 2>/dev/null
         echo "Old SSID: 0B36"; echo "Old P/N: 113-D0501100-102"; echo "ROM contents saved to $3" ;;
       -p|-f)

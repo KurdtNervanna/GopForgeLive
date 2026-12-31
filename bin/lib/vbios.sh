@@ -108,3 +108,95 @@ nv_flash() { # index rom
   [ $rc -eq 0 ] && ok "nvflash reported success" || err "nvflash exit $rc"
   return $rc
 }
+
+# --- strip legacy VGA code ---------------------------------------------------
+# Ausdauersportler's vbios-strip (GPL-3.0, run as a separate program) moves the EFI part
+# of an AMD vBIOS down over the legacy VGA code, making room for EnableGop. It refuses
+# every image whose structure it can't prove safe. Only files are read and written here.
+GFL_STRIP="$GFL_ROOT/vendor/vbios-strip/cli.py"
+GFL_EFI_LIMIT=131072        # EFI images have to end within the first 128 KiB
+
+# Copy a finished file to <base>.rom, or <base>-2.rom… if a different file has that name.
+_save_new() { # tmpfile base -> path
+  local out="$2.rom" i=2
+  while [ -e "$out" ] && ! cmp -s "$1" "$out"; do out="$2-$i.rom"; i=$((i+1)); done
+  [ -e "$out" ] || cp "$1" "$out" || { rm -f "$out"; return 1; }
+  cmp -s "$1" "$out" || { rm -f "$out"; return 1; }
+  sync 2>/dev/null || true
+  echo "$out"
+}
+
+vbios_strip() { # src outdir -> one JSON line {status: stripped|nothing|unsupported|error, ...}
+  local src="$1" outdir="$2" tmp rep out st old new
+  tmp="$(mktemp -d)" || return 1       # tmpfs: the tool publishes by hard link, which FAT can't do
+  rep="$(python3 -B "$GFL_STRIP" "$src" "$tmp/out.rom" --json 2>/dev/null)" || true
+  st="$(jq -r '.status // "error"' <<<"$rep" 2>/dev/null)" || st=""
+  case "$st" in
+    planned|no-cut-needed) : ;;
+    unsupported) rm -rf "$tmp"; jq -c '{status:"unsupported", reason:(.reasons[0] // "")}' <<<"$rep"; return 0 ;;
+    *) rm -rf "$tmp"; jq -cn --arg r "$(jq -r '.error // ""' <<<"$rep" 2>/dev/null || true)" '{status:"error", reason:$r}'; return 0 ;;
+  esac
+  old="$(jq -r '.input_efi_image_end_offsets | max // 0' <<<"$rep")"
+  new="$(jq -r '.new_efi_image_end_offsets | max // 0' <<<"$rep")"
+  if [ "$new" -ge "$old" ]; then       # already compact (or only a few bytes, which free no 512-byte block)
+    rm -rf "$tmp"; jq -cn --argjson r "$((GFL_EFI_LIMIT - old))" '{status:"nothing", room:$r}'; return 0
+  fi
+  # Don't take the tool's word for its own output.
+  if [ "$(file_size "$tmp/out.rom")" != "$(file_size "$src")" ] ||
+     ! python3 -B "$GFL_STRIP" "$tmp/out.rom" --check-fit >/dev/null 2>&1 ||
+     [ "$(python3 -B "$GFL_STRIP" "$tmp/out.rom" --dry-run --json 2>/dev/null | jq -r .status)" != no-cut-needed ]; then
+    rm -rf "$tmp"; echo '{"status":"error","reason":"the stripped image failed its checks and was discarded"}'; return 0
+  fi
+  if ! out="$(_save_new "$tmp/out.rom" "$outdir/$(basename "${src%.*}")-stripped")"; then
+    rm -rf "$tmp"; echo '{"status":"error","reason":"the file could not be saved"}'; return 0
+  fi
+  rm -rf "$tmp"
+  jq -cn --arg o "$out" --argjson f "$((old - new))" --argjson r "$((GFL_EFI_LIMIT - new))" \
+    '{status:"stripped", out:$o, freed:$f, room:$r}'
+}
+
+# --- add EnableGop -------------------------------------------------------------
+# OpenCore's vBiosInsert.sh, unmodified, with Linux builds of the two tools it calls
+# (tools/vbiosinsert-linux). Legacy code is stripped first only when space is short.
+GFL_VBI="$GFL_ROOT/vendor/vbiosinsert"
+
+vbios_add_enablegop() { # src standard|direct|imac9 outdir -> one JSON line {status: built|refused|error, ...}
+  local src="$1" variant="$2" outdir="$3" tmp name driver j in log rc stripped=false end out
+  case "$variant" in
+    standard) name=EnableGop ;; direct) name=EnableGopDirect ;; imac9) name=EnableGop91 ;; *) return 1 ;;
+  esac
+  driver="$GFL_VBI/drivers/$name.efi"
+  tmp="$(mktemp -d)" || return 1
+  cp "$GFL_VBI"/bin/* "$tmp/" && chmod +x "$tmp"/* || { rm -rf "$tmp"; return 1; }   # FAT keeps no exec bits
+  j="$(python3 -B "$GFL_LIB/vbios_check.py" inspect "$src" "$tmp/UEFIRomExtract")" || j='{"error":"the firmware could not be read"}'
+  if ! jq -e .ok <<<"$j" >/dev/null 2>&1; then
+    rm -rf "$tmp"; jq -c '{status:"refused", code, reason:.error}' <<<"$j"; return 0
+  fi
+  in="$src"
+  while :; do
+    # -s: the script's 128 KiB limit in decimal — GNU dd reads its default "0x20000" as 0.
+    rc=0; log="$(PATH="$tmp:$PATH" bash "$GFL_VBI/vBiosInsert.sh" -a -s "$GFL_EFI_LIMIT" "$in" "$driver" "$tmp/out.rom" 2>&1)" || rc=$?
+    printf '%s\n' "$log" | sed 's/^/  vBiosInsert: /' >&2
+    case "$log" in *"Not enough space"*) : ;; *) break ;; esac
+    if [ "$stripped" = false ]; then
+      info "Not enough room for EnableGop — stripping the legacy code first…"
+      mkdir -p "$tmp/s"; j="$(vbios_strip "$src" "$tmp/s")"
+      if [ "$(jq -r .status <<<"$j")" = stripped ]; then in="$(jq -r .out <<<"$j")"; stripped=true; continue; fi
+    fi
+    rm -rf "$tmp"
+    jq -cn '{status:"refused", code:"no_room", reason:"there isn\u0027t enough room for EnableGop, and the legacy code can\u0027t be stripped any further"}'
+    return 0
+  done
+  # The script reports a failed self-check only in its text, so look for SUCCESS, then check again ourselves.
+  if [ "$rc" -ne 0 ] || ! grep -qx 'SUCCESS\.' <<<"$log" ||
+     ! end="$(python3 -B "$GFL_LIB/vbios_check.py" verify "$in" "$tmp/out.rom" "$driver" "$tmp/UEFIRomExtract" | jq -r .end)" ||
+     [ -z "$end" ] || ! python3 -B "$GFL_STRIP" "$tmp/out.rom" --check-fit >/dev/null 2>&1; then
+    rm -rf "$tmp"; echo '{"status":"error","reason":"the new firmware failed its checks and was discarded"}'; return 0
+  fi
+  if ! out="$(_save_new "$tmp/out.rom" "$outdir/$(basename "${src%.*}")-$name")"; then
+    rm -rf "$tmp"; echo '{"status":"error","reason":"the file could not be saved"}'; return 0
+  fi
+  rm -rf "$tmp"
+  jq -cn --arg o "$out" --arg d "$name" --argjson s "$stripped" --argjson r "$((GFL_EFI_LIMIT - end))" \
+    '{status:"built", out:$o, driver:$d, stripped:$s, room:$r}'
+}

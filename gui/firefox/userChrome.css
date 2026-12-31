@@ -1,0 +1,4 @@
+/* Copied into the kiosk's throw-away profile by gui/session.sh: no tabs, address bar or
+   menus, so the keyboard can't wander out of the app into the browser around it.
+   (collapse, not display:none — Firefox needs the toolbox to exist while it starts.) */
+#navigator-toolbox { visibility: collapse !important; }

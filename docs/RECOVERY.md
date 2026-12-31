@@ -30,6 +30,9 @@ bricked, so have a way back ready *first*.
   GRML-FLASH, and flash the backup back:
   - AMD: `amdvbflash -f -p <idx> backup.rom`
   - NVIDIA: `nvflash -i<idx> --protectoff && nvflash -i<idx> -6 backup.rom`
+- **Firmware you built on the Advanced page:** it's untested, so have one of these ways back
+  ready before you flash it. The backup made just before the flash is in
+  `gopforge-live/video/Backups/`; restore that one, not a file from `video/Built/`.
 - **Dual-BIOS cards:** flip the switch to the good BIOS to boot, then flash the bad one.
 - **Card won't POST at all:** a CH341A SPI programmer with a clip can rewrite the card's
   EEPROM directly.
