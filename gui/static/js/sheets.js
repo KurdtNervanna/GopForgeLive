@@ -1,10 +1,10 @@
 // sheets.js — modal sheets and popover menus.
-import { html, raw, when } from "./dom.js";
+import { html, raw, when, fmtBytes, basename } from "./dom.js";
 import { icon, sq, spinner } from "./icons.js";
 import { appIcon, cautionArt } from "./art.js";
 import { api } from "./api.js";
 import { S, actions, update, openSheet, closeSheet, closeMenu, toast, refreshStatus, setTheme, setSize, jobRunning, runJob } from "./core.js";
-import { section, callout, jobBlock } from "./components.js";
+import { section, callout, jobBlock, fileCard } from "./components.js";
 
 const ARM_MS = 3000;
 
@@ -166,6 +166,34 @@ async function loadStorage() {
   if (S.sheet?.kind === "storage") { S.sheet.info = r.ok ? r : { targets: [] }; update(); }
 }
 
+// Strip legacy code: makes a new file with room for EnableGop. Never touches a card.
+function stripSheet(sh) {
+  const j = sh.started && S.job?.owner === "strip" ? S.job : null; const r = j?.result; const busy = j?.state === "running";
+  return html`<div class="sheet wide" role="dialog" aria-modal="true">
+    <div class="s-title">Strip Legacy Code</div>
+    <div class="s-body">Older graphics firmware carries VGA code for starting a PC. Removing it makes room for EnableGop in
+      <strong>${basename(sh.source)}</strong>. This is for people <strong>building</strong> firmware: it saves a new file, doesn’t add
+      EnableGop, and changes nothing on your card. To get the boot picker, use the ready-made EnableGop firmware on the Graphics Card page.</div>
+    ${when(j, () => html`<div style="margin-top:var(--s4)">${jobBlock(j, { running: "Checking and stripping…",
+      done: r?.stripped ? "Stripped copy saved" : "Nothing to strip", failed: "No file was made" })}</div>`)}
+    ${when(j?.state === "done", () => r.stripped
+      ? html`<div style="margin-top:var(--s4)">${fileCard(r.file, "stripped")}</div>
+        <div style="margin-top:var(--s4)">${callout("info", `${fmtBytes(r.freed)} freed, ${fmtBytes(r.room)} available for EFI drivers`,
+          html`Next, on a computer, add EnableGop with OpenCore’s <span class="mono">vBiosInsert.sh</span>. The result hasn’t been tried on a card,
+            so keep your original firmware and a way to reflash it. Don’t expect a picture when starting in legacy BIOS mode.`)}</div>`
+      : html`<div style="margin-top:var(--s4)">${callout("info", "This firmware is already compact",
+          `${fmtBytes(r.room)} available for EFI drivers. No new file was made.`)}</div>`)}
+    ${when(j?.state === "refused", () => html`<div style="margin-top:var(--s4)">${callout("info", "This firmware isn’t supported",
+      "The tool only strips layouts it fully understands. It works on many older cards such as M4000, M5100, M6000 and W6170M; most RX and WX firmware isn’t covered yet.")}</div>`)}
+    <div class="section-foot" style="margin-top:var(--s4)">Uses vbios-strip by Ausdauersportler (GPL-3.0).</div>
+    <div class="btn-row"><span class="grow"></span>
+      ${j && !busy ? html`<button class="btn primary" data-act="close-sheet">Done</button>`
+        : html`<button class="btn" data-act="close-sheet" ${busy ? "disabled" : ""}>Cancel</button>
+          <button class="btn primary" data-act="strip-go" ${busy || jobRunning() ? "disabled" : ""}>Make Stripped Copy</button>`}
+    </div>
+  </div>`;
+}
+
 function alertSheet(sh) {
   return html`<div class="sheet" role="alertdialog" aria-modal="true">
     <div style="margin-bottom:12px">${sq(sh.icon || "power", sh.color || "gray", "xl")}</div>
@@ -181,7 +209,7 @@ function alertSheet(sh) {
 export function renderSheet() {
   const sh = S.sheet;
   if (!sh) return "";
-  const body = { confirm: confirmSheet, expert: expertSheet, settings: settingsSheet, hardware: hardwareSheet, storage: storageSheet, alert: alertSheet }[sh.kind]?.(sh) || "";
+  const body = { confirm: confirmSheet, expert: expertSheet, settings: settingsSheet, hardware: hardwareSheet, storage: storageSheet, strip: stripSheet, alert: alertSheet }[sh.kind]?.(sh) || "";
   return html`<div class="scrim" data-act="scrim">${body}</div>`;
 }
 
@@ -322,6 +350,20 @@ Object.assign(actions, {
     await api.post("/api/expert", { enable: false });
     closeSheet(); await refreshStatus();
     toast("info", "Expert Mode is off");
+  },
+  strip: (el) => openSheet({ kind: "strip", source: el.dataset.source }),
+  "strip-go": async () => {
+    const sh = S.sheet;
+    if (sh?.kind !== "strip" || jobRunning()) return;
+    sh.started = true;
+    const job = await runJob("strip-vbios", { source: sh.source }, { owner: "strip", title: "Stripping legacy code…" });
+    if (!job) { sh.started = false; update(); return; }
+    if (job.state === "done" && job.result.stripped) {
+      const b = await api.get("/api/backups");
+      if (b.ok) S.backups = b;
+      await refreshStatus();
+    }
+    update();
   },
   "storage-refresh": () => { if (S.sheet) { S.sheet.info = null; update(); loadStorage(); } },
   "storage-save": async (el) => {

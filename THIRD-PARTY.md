@@ -7,6 +7,7 @@ also bundles the following, each under its own license.
 |---|---|---|
 | [GRML-FLASH](https://github.com/Ausdauersportler/GRML-FLASH) (the live Linux base image, including `flashrom`, `amdvbflash` and `nvflash` as shipped by that project) | the image itself | per component, as distributed by GRML-FLASH / [grml.org](https://grml.org) |
 | [IMAC-EFI-BOOT-SCREEN](https://github.com/Ausdauersportler/IMAC-EFI-BOOT-SCREEN) vBIOS library | `roms/` | GPL-3.0 (`roms/UPSTREAM-LICENSE`, `roms/UPSTREAM-NOTICE.txt`) |
+| [vbios-strip](https://github.com/Ausdauersportler/IMAC-EFI-BOOT-SCREEN/tree/main/Tools/vbios-strip) by Ausdauersportler (unmodified, run as a separate program) | `vendor/vbios-strip/` | GPL-3.0 (`LICENSE`, `NOTICE.txt`) |
 | [GopForge](https://github.com/KurdtNervanna/GopForge) | `vendor/gopforge/` | MIT |
 | EnableGop / EnableGopDirect drivers from [OpenCore](https://github.com/acidanthera/OpenCorePkg) | `vendor/gopforge/tools/*.ffs` | BSD-3-Clause |
 | [UEFITool 0.28.0](https://github.com/LongSoft/UEFITool/tree/0.28.0) engine (the Linux EnableGop injector) | `vendor/dxeinject-linux/` | BSD-2-Clause (`LICENSE-UEFITool.md`) |

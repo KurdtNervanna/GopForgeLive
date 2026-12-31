@@ -50,6 +50,7 @@ ACTIONS: dict[str, dict] = {
     "restore-gpu":    {"args": ["vendor", "index", "backup"], "hw": True, "confirm": "RESTORE"},
     "rebuild-bootrom": {"args": ["dump", "variant"], "hw": False},
     "gpu-submission": {"args": ["vendor", "index", "backup"], "hw": False},
+    "strip-vbios":    {"args": ["source"], "hw": False},   # writes a new file, never a card
     "write-rebuilt":  {"args": ["image", "dump"], "hw": True, "confirm": "REBUILD BOOTROM"},
     "save-usb":       {"args": ["dev"], "hw": False},     # DVD sessions: copy RAM files to a USB drive
     "eject-usb":      {"args": [], "hw": False},

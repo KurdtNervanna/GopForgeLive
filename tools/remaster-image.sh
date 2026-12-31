@@ -99,6 +99,12 @@ gfl_build_module() {
   rsync -a --exclude '.git' --exclude 'tools/DXEInject' --exclude 'tools/.dxeinject.sha256' \
     "$REPO/vendor/gopforge" "$MODROOT/opt/gopforge-live/vendor/"
   rsync -a "$REPO/THIRD-PARTY.md" "$MODROOT/opt/gopforge-live/" 2>/dev/null || true
+  # Ausdauersportler's vbios-strip (GPL-3.0, separate program) — tools/fetch-roms.sh
+  if [ -f "$REPO/vendor/vbios-strip/cli.py" ]; then
+    rsync -a --exclude '__pycache__' --exclude '*.pyc' "$REPO/vendor/vbios-strip" "$MODROOT/opt/gopforge-live/vendor/"
+  else
+    echo "! vendor/vbios-strip missing — stripping graphics firmware will be unavailable (run tools/fetch-roms.sh)"
+  fi
   # Linux DXEInject (the macOS one can't run here) — tools/dxeinject-linux/build.sh
   if [ -f "$REPO/vendor/dxeinject-linux/dxeinject.bin" ]; then
     rsync -a "$REPO/vendor/dxeinject-linux" "$MODROOT/opt/gopforge-live/vendor/"

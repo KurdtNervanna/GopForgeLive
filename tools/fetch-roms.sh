@@ -4,7 +4,8 @@
 # Downloads Ausdauersportler/IMAC-EFI-BOOT-SCREEN (GPL-3.0), unzips the packed
 # ROMs, and lays them out under roms/<METHOD>/ so install-to-usb.sh bakes the
 # full library onto the boot disk. Also generates roms/index.json by reading the
-# PCI device id straight out of each vBIOS (no guessing).
+# PCI device id straight out of each vBIOS (no guessing), and copies upstream's
+# vbios-strip utility to vendor/vbios-strip/ (run as a separate program by the app).
 #
 # Run on a networked machine before building the USB. These blobs are GPL-3.0
 # and stay vendored (not committed to this MIT repo) — the upstream LICENSE is
@@ -76,7 +77,24 @@ if missing:
 PY
 fi
 
-# 3. build index.json (device id read from each ROM's PCIR)
+# 3. upstream's legacy-code stripper, unmodified, once its own tests pass
+STRIP_SRC="$VENDOR/Tools/vbios-strip"; STRIP="$HERE/vendor/vbios-strip"
+[ -f "$STRIP_SRC/cli.py" ] || { echo "✗ upstream has no Tools/vbios-strip any more — update $0" >&2; exit 1; }
+if command -v python3 >/dev/null 2>&1; then
+  out="$(cd "$STRIP_SRC" && python3 -B -m unittest discover -s tests 2>&1)" ||
+    { printf '%s\n' "$out" >&2; echo "✗ upstream's vbios-strip fails its own tests" >&2; exit 1; }
+fi
+rm -rf "$STRIP"; mkdir -p "$STRIP"
+cp "$STRIP_SRC"/*.py "$STRIP_SRC"/*.md "$STRIP/"
+cp "$VENDOR/LICENSE" "$STRIP/LICENSE"
+cat > "$STRIP/NOTICE.txt" <<EOF
+Unmodified copy of Tools/vbios-strip from
+  https://github.com/Ausdauersportler/IMAC-EFI-BOOT-SCREEN  (GPL-3.0, see LICENSE)
+commit $(git -C "$VENDOR" rev-parse HEAD). GopForge-Live runs it as a separate program.
+EOF
+say "vbios-strip: tests pass, copied to vendor/vbios-strip"
+
+# 4. build index.json (device id read from each ROM's PCIR)
 say "indexing device ids from ROM binaries …"
 if command -v python3 >/dev/null 2>&1; then
   python3 - "$ROMS" > "$ROMS/index.json" <<'PY'

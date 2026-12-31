@@ -82,6 +82,9 @@ check "every ROM in the catalog is in the library" python3 -c 'import json,os,sy
 o=sys.argv[1]; m=json.load(open(o+"/catalog/imac-boot-screen-matrix.json",encoding="utf-8"))
 sys.exit(any(not os.path.isfile(o+"/roms/"+r["file"]) for c in m["cards"] for r in c["roms"]))' "$O"
 none "no macOS metadata files among the ROMs" "$O/roms" -name '._*'
+check "vbios-strip + its license present" test -f "$O/vendor/vbios-strip/LICENSE"
+if python3 -B "$O/vendor/vbios-strip/cli.py" "$O/roms/GOP/M4000-GOP.rom" --dry-run --json 2>/dev/null | grep -q '"status":"planned"'
+then pass "vbios-strip runs on a library ROM"; else bad "vbios-strip didn't run on a library ROM"; fi
 check "EnableGop drivers cached for offline use" test -f "$O/vendor/gopforge/tools/EnableGop.ffs"
 check "Linux injector + its licenses present" bash -c "[ -x '$O/vendor/dxeinject-linux/dxeinject.bin' ] && ls '$O/vendor/dxeinject-linux/licenses/'*.copyright"
 rc=0; "$O/vendor/dxeinject-linux/dxeinject" >/dev/null 2>&1 || rc=$?
@@ -91,7 +94,7 @@ none "no macOS DXEInject (not redistributable)" "$O" -name 'DXEInject' -type f
 none "no git metadata" "$O" -name '.git'
 none "no Python caches (they embed build paths)" "$O" \( -name '__pycache__' -o -name '*.pyc' \)
 none "no dev/mock tree" "$O" -maxdepth 1 -name dev
-none "no logs, reports or backups" "$O" \( -name '*.log' -o -path '*/Backups/*' -o -path '*/reports/*' -o -path '*/submissions/*' \)
+none "no logs, reports or backups" "$O" \( -name '*.log' -o -path '*/Backups/*' -o -path '*/Stripped/*' -o -path '*/reports/*' -o -path '*/submissions/*' \)
 none "no Apple firmware in the module" "$O" \( -iname '*.fd' -o -iname 'templates*.zip' -o -iname 'bootrom-*.rom' \)
 umount "$MOD"; MOD=""
 

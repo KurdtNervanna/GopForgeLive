@@ -108,3 +108,41 @@ nv_flash() { # index rom
   [ $rc -eq 0 ] && ok "nvflash reported success" || err "nvflash exit $rc"
   return $rc
 }
+
+# --- strip legacy VGA code ---------------------------------------------------
+# Ausdauersportler's vbios-strip (GPL-3.0, run as a separate program) moves the EFI part
+# of an AMD vBIOS down over the legacy VGA code, making room for EnableGop. It refuses
+# every image whose structure it can't prove safe. Only files are read and written here.
+GFL_STRIP="$GFL_ROOT/vendor/vbios-strip/cli.py"
+GFL_EFI_LIMIT=131072        # EFI images have to end within the first 128 KiB
+
+vbios_strip() { # src outdir -> one JSON line {status: stripped|nothing|unsupported|error, ...}
+  local src="$1" outdir="$2" tmp rep out base i=2 st old new
+  tmp="$(mktemp -d)" || return 1       # tmpfs: the tool publishes by hard link, which FAT can't do
+  rep="$(python3 -B "$GFL_STRIP" "$src" "$tmp/out.rom" --json 2>/dev/null)" || true
+  st="$(jq -r '.status // "error"' <<<"$rep" 2>/dev/null)" || st=""
+  case "$st" in
+    planned|no-cut-needed) : ;;
+    unsupported) rm -rf "$tmp"; jq -c '{status:"unsupported", reason:(.reasons[0] // "")}' <<<"$rep"; return 0 ;;
+    *) rm -rf "$tmp"; jq -cn --arg r "$(jq -r '.error // ""' <<<"$rep" 2>/dev/null || true)" '{status:"error", reason:$r}'; return 0 ;;
+  esac
+  old="$(jq -r '.input_efi_image_end_offsets | max // 0' <<<"$rep")"
+  new="$(jq -r '.new_efi_image_end_offsets | max // 0' <<<"$rep")"
+  if [ "$new" -ge "$old" ]; then       # already compact (or only a few bytes, which free no 512-byte block)
+    rm -rf "$tmp"; jq -cn --argjson r "$((GFL_EFI_LIMIT - old))" '{status:"nothing", room:$r}'; return 0
+  fi
+  # Don't take the tool's word for its own output.
+  if [ "$(file_size "$tmp/out.rom")" != "$(file_size "$src")" ] ||
+     ! python3 -B "$GFL_STRIP" "$tmp/out.rom" --check-fit >/dev/null 2>&1 ||
+     [ "$(python3 -B "$GFL_STRIP" "$tmp/out.rom" --dry-run --json 2>/dev/null | jq -r .status)" != no-cut-needed ]; then
+    rm -rf "$tmp"; echo '{"status":"error","reason":"the stripped image failed its checks and was discarded"}'; return 0
+  fi
+  base="$outdir/$(basename "${src%.*}")-stripped"; out="$base.rom"
+  while [ -e "$out" ] && ! cmp -s "$tmp/out.rom" "$out"; do out="$base-$i.rom"; i=$((i+1)); done
+  if ! { [ -e "$out" ] || cp "$tmp/out.rom" "$out"; } || ! cmp -s "$tmp/out.rom" "$out"; then
+    rm -rf "$tmp" "$out"; echo '{"status":"error","reason":"the file could not be saved"}'; return 0
+  fi
+  rm -rf "$tmp"; sync 2>/dev/null || true
+  jq -cn --arg o "$out" --argjson f "$((old - new))" --argjson r "$((GFL_EFI_LIMIT - new))" \
+    '{status:"stripped", out:$o, freed:$f, room:$r}'
+}

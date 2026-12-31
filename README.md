@@ -115,6 +115,9 @@ Also on the stick:
   devices, Wi-Fi, Bluetooth, disks with SMART health, sensors and EFI boot entries, saved
   to `gopforge-live/reports/` on the USB.
 - **Graphics-card firmware backups on a Mac Pro**, too (flashing a card stays iMac-only).
+- **Strip legacy code** *(for firmware builders)*: Ausdauersportler's `vbios-strip` makes room for
+  EnableGop in older AMD firmware. It saves a new file and never flashes it. See
+  [docs/GUI.md](docs/GUI.md#strip-legacy-code).
 - **Back Up for Submission**: an iMac card the library doesn't cover gets its firmware
   and a README with its IDs saved to `gopforge-live/submissions/`, and **Post on
   MacRumors…** opens the iMac graphics-upgrade thread so you can attach it (Ethernet needed).
@@ -284,6 +287,7 @@ docs/                   # INSTALL / TESTING / WORKFLOW / RECOVERY / GUI / REMAST
 tools/                  # fetch-*, dxeinject-linux, remaster-image, make-iso, build-release, release-check
 flash-usb/              # Windows/macOS/Linux USB writers + base-image fetcher
 vendor/gopforge/        # populated by tools/fetch-vendor.sh (not committed)
+vendor/vbios-strip/     # Ausdauersportler's stripper (GPL-3.0, populated by tools/fetch-roms.sh, not committed)
 roms/                   # full IMAC-EFI-BOOT-SCREEN vBIOS library (GPL-3.0, fetched, not committed)
 ```
 
