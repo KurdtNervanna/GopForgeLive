@@ -50,7 +50,10 @@ user_pref("dom.disable_open_during_load", true);
 user_pref("browser.link.open_newwindow", 3);
 user_pref("browser.link.open_newwindow.restriction", 0);
 
-// quiet chrome
+// quiet chrome. --kiosk only slides the toolbar out of view: Tab or Ctrl+L still reached
+// it and brought it back. session.sh writes a userChrome.css that removes it for real.
+user_pref("toolkit.legacyUserProfileCustomizations.stylesheets", true);
+user_pref("ui.key.menuAccessKeyFocuses", false);
 user_pref("full-screen-api.warning.timeout", 0);
 user_pref("ui.systemUsesDarkTheme", 1);
 user_pref("layout.css.prefers-color-scheme.content-override", 0);

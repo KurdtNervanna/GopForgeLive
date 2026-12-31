@@ -195,7 +195,11 @@ def system_action(action: str) -> dict:
         threading.Timer(0.5, lambda: subprocess.run(["pkill", "-f", "firefox"], check=False)).start()
         return {"ok": True}
     if action in ("poweroff", "reboot"):
-        threading.Timer(0.8, lambda: subprocess.run(["systemctl", action], check=False)).start()
+        def go() -> None:
+            r = subprocess.run(["systemctl", action], capture_output=True, text=True, check=False)
+            if r.returncode:
+                SESSION.note(f"systemctl {action} failed ({r.returncode}): {(r.stderr or r.stdout).strip()}")
+        threading.Timer(0.8, go).start()
         return {"ok": True}
     return {"ok": False, "code": "usage", "error": f"unknown action {action}"}
 

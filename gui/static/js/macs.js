@@ -45,11 +45,11 @@ export function gpuChip(raw = "") {
 }
 
 export const METHODS = {
-  gop:  { label: "GOP",  name: "Native GOP",     blurb: "UEFI Graphics Output Protocol built into the card's firmware. The preferred method." },
-  eg2:  { label: "EG2",  name: "EnableGop 2",    blurb: "Newer EnableGop build. Don't use on the 27-inch iMac10,1 (white screen)." },
-  eg:   { label: "EG",   name: "EnableGop",      blurb: "EnableGop driver in the vBIOS. Works on every supported iMac." },
+  gop:  { label: "GOP",  name: "GOP only",       blurb: "AMD's UEFI graphics driver without EnableGop. No Mac boot picker by itself; for use with OpenCore." },
+  eg2:  { label: "EG2",  name: "Apple EG2",      blurb: "Apple's own EG2 graphics driver. Most need CoreEG2 added to the iMac's firmware or OpenCore for a boot picker. White screen on the 27-inch iMac10,1." },
+  eg:   { label: "EG",   name: "EnableGop",      blurb: "GOP plus the EnableGop driver: shows the Mac boot picker by itself. The preferred method." },
   eg91: { label: "EG91", name: "EnableGop 9,1",  blurb: "Special EnableGop build required by the iMac9,1 (LVDS panel)." },
-  uga:  { label: "UGA",  name: "UGA",            blurb: "Legacy boot-screen method for older EFI." },
+  uga:  { label: "UGA",  name: "UGA",            blurb: "Legacy boot-screen method for older EFI. HDMI output only." },
   orig: { label: "ORIG", name: "Original",       blurb: "Untouched vendor dump — reference only." },
   lvds: { label: "LVDS", name: "LVDS",           blurb: "GOP build for LVDS panels." },
   apple:{ label: "APPLE", name: "Apple",         blurb: "Original Apple card firmware." },

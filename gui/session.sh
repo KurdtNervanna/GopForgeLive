@@ -70,6 +70,7 @@ prof="$RUN/firefox-profile"
 new_profile() {
   rm -rf "$prof"; mkdir -p "$prof"
   cp "$BUNDLE/gui/firefox/user.js" "$prof/user.js"
+  mkdir -p "$prof/chrome"; cp "$BUNDLE/gui/firefox/userChrome.css" "$prof/chrome/userChrome.css"
   printf 'user_pref("layout.css.devPixelsPerPx", "%s");\n' "$scale" >>"$prof/user.js"
 }
 

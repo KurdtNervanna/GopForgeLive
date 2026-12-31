@@ -177,8 +177,10 @@ Object.assign(actions, {
 // ------------------------------------------------------------------ helpers --
 function bestCardIndex(cards, lspciName) {
   const hay = lspciName.replace(/\s+/g, "").toLowerCase();
-  return cards.findIndex((c) =>
-    (c.name.match(/\b[A-Z]{1,3}\d{3,4}[A-Z]{0,2}\b/g) || []).some((tok) => hay.includes(tok.toLowerCase())));
+  const hits = cards.map((c, i) => i).filter((i) =>
+    (cards[i].name.match(/\b[A-Z]{1,3}\d{3,4}[A-Z]{0,2}\b/g) || []).some((tok) => hay.includes(tok.toLowerCase()))
+    || (/rx\d+x?\//.test(hay) && hay.split(/[^0-9a-z]+/).includes(cards[i].name.match(/\bRX(\d+)/)?.[1])));
+  return hits.length === 1 ? hits[0] : -1;      // "RX 470/480/…" names several: let the user pick
 }
 const blocked = (r) => r.forbidden || r.marker.level === "bad";
 const selectable = (r) => r.present && (!blocked(r) || S.status.expert);
@@ -263,7 +265,7 @@ function viewFirmware() {
   return html`<div class="panel">
     <div class="panel-head"><div style="width:84px;height:84px;flex:none">${gpuArt()}</div>
       <div class="txt"><h2 class="t-title2">${c.name}</h2>
-        <p>Firmware ranked for ${p.model.key || "this Mac"}${({ lvds: " (LVDS display)", edp: " (eDP display)" })[p.model.panel] || ""}. Native GOP comes first; anything that can’t work here is locked.</p></div></div>
+        <p>Firmware ranked for ${p.model.key || "this Mac"}${({ lvds: " (LVDS display)", edp: " (eDP display)" })[p.model.panel] || ""}. Firmware that shows the boot picker by itself comes first; anything that can’t work here is locked.</p></div></div>
     ${when(p.cards.length > 1, () => section("Which card is installed?", html`<div class="segmented">${p.cards.map((x, i) =>
       html`<button class="${i === g.cardIdx ? "on" : ""}" data-act="gpu-card" data-i="${i}">${x.name.replace(/^AMD (Radeon Pro |FirePro |Radeon )?/, "").replace(/\s*\(.*\)$/, "")}</button>`)}</div>`,
       bestCardIndex(p.cards, selectedGpu()?.name || "") >= 0
@@ -272,6 +274,7 @@ function viewFirmware() {
     ${backlightCallout(c, p)}
     ${when(c.notes, () => html`<div class="section">${callout(noteKind, c.hot ? "Runs hot" : c.memory_variants ? "Match your memory vendor" : "About this card", c.notes)}</div>`)}
     ${when(p.model.note, () => html`<div style="margin-top:var(--s3)">${callout("info", p.model.key, p.model.note, "imac")}</div>`)}
+    ${when(!rec, () => html`<div style="margin-top:var(--s3)">${callout("warn", "No firmware with a built-in boot picker", "The library has no EnableGop firmware made for this card and iMac. Read the note beside each file before you choose one.")}</div>`)}
     ${groups.map(([t, list]) => section(t, html`<div class="group">${list.map((r) => romRow(r, r === rec))}</div>`))}
     <div class="btn-row">
       <button class="btn" data-act="gpu-back">${icon("chevronLeft")} Back</button><span class="grow"></span>
@@ -438,7 +441,9 @@ function viewFinish() {
     </div>
     ${section("Next steps", html`<div class="group icons">
       ${tip(1, "Shut down completely", "Graphics firmware only reloads after a full power cycle.")}
-      ${tip(2, "Power on", card()?.backlight_addon === "yes"
+      ${tip(2, "Power on", g.rom.marker?.level !== "ok"
+        ? "macOS should use the card as usual. This firmware has no boot picker of its own, so don't expect one on the built-in display."
+        : card()?.backlight_addon === "yes"
         ? "The boot screen should now appear on the built-in display — with the backlight add-on fitted. Without it the screen stays dark until macOS starts."
         : "The boot screen should now appear on the built-in display.")}
       ${tip(3, "Hold ⌥ Option for the startup picker", "Use it to choose between macOS installs or this USB.")}

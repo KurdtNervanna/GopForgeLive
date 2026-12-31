@@ -114,6 +114,9 @@ function render() {
   // keep focus + caret across re-renders
   const a = document.activeElement;
   const keep = a && a.id ? { id: a.id, s: a.selectionStart, e: a.selectionEnd } : null;
+  const modal = !!(S.menu || S.sheet);
+  if (modal && !wasModal) opener = a?.dataset?.act ? focusKey(a) : null;
+  const keepKey = a && !a.id && a.dataset?.act ? focusKey(a) : null;
 
   patch("sidebar", sidebar());
   patch("toolbar", toolbar());
@@ -130,6 +133,13 @@ function render() {
       try { if (keep.s != null) el.setSelectionRange(keep.s, keep.e); } catch { /* not a text field */ }
     }
   }
+  if (keepKey && !document.contains(a)) {     // a control without an id: find its replacement
+    [...document.querySelectorAll("[data-act]")].find((el) => focusKey(el) === keepKey)?.focus();
+  }
+  if (!modal && wasModal) restoreFocus();
+  wasModal = modal;
+  // a freshly opened menu takes the focus, so it works without a mouse
+  if (S.menu && !S.menu._focused) { document.querySelector(".menu button")?.focus(); S.menu._focused = true; }
   // autofocus fields inside a freshly opened sheet
   if (S.sheet && !S.sheet._focused) {
     const f = document.querySelector("#overlay .field") || document.querySelector("#overlay .btn.primary, #overlay .btn.destructive");
@@ -137,6 +147,29 @@ function render() {
   }
 }
 setRenderer(render);
+
+// ----------------------------------------------------------- keyboard focus --
+// The app must be fully usable without a mouse (Bluetooth ones don't work here), and
+// Tab must never leave the page: beyond its ends lies Firefox's hidden toolbar.
+const focusKey = (el) => JSON.stringify(el.dataset);
+const focusScope = () => document.querySelector(".menu") || document.querySelector(".scrim") || document;
+const focusables = (scope) => [...scope.querySelectorAll('button, input, a[href], [tabindex="0"]')]
+  .filter((el) => !el.disabled && el.getClientRects().length);
+
+let wasModal = false;
+let opener = null;                 // what had the focus before a menu or sheet opened
+function restoreFocus() {
+  if (opener && document.activeElement === document.body)
+    [...document.querySelectorAll("[data-act]")].find((el) => focusKey(el) === opener)?.focus();
+  opener = null;
+}
+function moveFocus(step) {
+  const scope = focusScope(); const list = focusables(scope);
+  if (!list.length) return;
+  const at = list.indexOf(document.activeElement);
+  const next = at < 0 ? (step > 0 ? 0 : list.length - 1) : (at + step + list.length) % list.length;
+  list[next].focus();
+}
 
 // ------------------------------------------------------------------- routing --
 async function route() {
@@ -175,12 +208,17 @@ document.addEventListener("input", (e) => {
 });
 
 document.addEventListener("keydown", (e) => {
+  if (e.key === "Tab" && !e.ctrlKey && !e.altKey && !e.metaKey) { e.preventDefault(); moveFocus(e.shiftKey ? -1 : 1); return; }
+  if (S.menu && (e.key === "ArrowDown" || e.key === "ArrowUp")) { e.preventDefault(); moveFocus(e.key === "ArrowUp" ? -1 : 1); return; }
   if (e.key === "Escape") {
     if (S.menu) { closeMenu(); return; }
     if (S.sheet && !(S.job && S.job.hud && S.job.state === "running")) { closeSheet(); return; }
   }
-  if (e.key === "Enter" && e.target.id === "confirm-field") { actions["confirm-go"]?.(); return; }
-  if (e.key === "Enter" && e.target.id === "expert-field") { actions["expert-on"]?.(); return; }
+  // One press, one action: a held key must not run through a menu and its dialog, and
+  // the press that closes a dialog must not also click the button that gets the focus back.
+  if ((e.key === "Enter" || e.key === " ") && e.repeat && !e.target.matches?.("input")) { e.preventDefault(); return; }
+  if (e.key === "Enter" && e.target.id === "confirm-field") { e.preventDefault(); actions["confirm-go"]?.(); return; }
+  if (e.key === "Enter" && e.target.id === "expert-field") { e.preventDefault(); actions["expert-on"]?.(); return; }
   // keyboard activation for role=button / radio rows
   if ((e.key === "Enter" || e.key === " ") && e.target.matches?.('[tabindex="0"][data-act]')) {
     e.preventDefault(); e.target.click();
