@@ -63,6 +63,6 @@ The wizard detects the machine and offers only what applies:
 ## Manual bundle copy (GUI-written USB)
 
 After writing the image with Etcher/Rufus, the FAT partition mounts on your
-computer. Copy the repo's `bin/`, `catalog/`, `docs/`, `roms/`, and
-`vendor/gopforge/` into a `gopforge-live/` folder on it — or, from Linux/macOS,
+computer. Copy the repo's `bin/`, `catalog/`, `docs/`, `gui/`, `roms/` and
+`vendor/` (without `vendor/imac-efi-boot-screen/`) into a `gopforge-live/` folder on it — or, from Linux/macOS,
 run `tools/install-to-usb.sh <mountpoint>`.

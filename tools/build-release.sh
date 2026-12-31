@@ -63,6 +63,15 @@ done
 VERSION="$(sed -nE 's/^GFL_VERSION="([^"]+)".*/\1/p' "$REPO/bin/lib/bootstrap.sh")"
 [ -n "$VERSION" ] || die "couldn't read GFL_VERSION from bin/lib/bootstrap.sh"
 NAME="gopforge-live-$VERSION"
+# this version's CHANGELOG section, unwrapped (GitHub turns every line end into a line break)
+WHATSNEW="$(python3 - "$REPO/CHANGELOG.md" "$VERSION" <<'PY'
+import re, sys
+parts = re.split(r"(?m)^## (\S+).*\n", open(sys.argv[1], encoding="utf-8").read())
+text = dict(zip(parts[1::2], parts[2::2])).get(sys.argv[2], "").strip()
+print(re.sub(r"(?<!\n)\n *(?=[^\s#|-])", " ", text))
+PY
+)"
+[ -n "${WHATSNEW//[[:space:]]/}" ] || die "CHANGELOG.md has no section for $VERSION"
 mkdir -p "$OUT" "$WORK"
 rm -f "$OUT/$NAME".* "$OUT/SHA256SUMS.txt" "$OUT/RELEASE-NOTES.md"
 echo "$VERSION" >"$OUT/VERSION"
@@ -120,6 +129,9 @@ step "checksums + notes"
  echo "$img_sha  $NAME.img (uncompressed, after xz -d)" >>SHA256SUMS.txt)
 mib(){ echo $(( $(stat -c %s "$OUT/$1") / 1048576 )); }
 cat >"$OUT/RELEASE-NOTES.md" <<EOF
+## What's new in $VERSION
+$WHATSNEW
+
 ## Which file do I need?
 
 | File | Use it to | Size |

@@ -6,6 +6,7 @@
 #     model  MacPro5,1 (default) | MacPro4,1 | iMac12,2 | iMac10,1 | iMac9,1 | PC
 #     gpus   vega64 (default) | rx580 | wx4150 | m6100 | gtx680 | none | a,b list
 #   Extra knobs: GFL_MOCK_FAIL=dump|write|backup|flash  GFL_MOCK_PATCHED=1  GFL_MOCK_FAST=1
+#     GFL_MOCK_USB=dir     the simulated USB stick (default: dev/mock/usb)
 #     GFL_MOCK_VBIOS=file  what "Back Up" reads from an AMD card (default: random bytes)
 #     GFL_MOCK_MEDIA=dvd   started from a disc: files stay in memory until "Save to USB"
 #                          (simulated drives: GFL_MOCK_DRIVES, a default one is provided)
@@ -18,7 +19,7 @@ export GFL_MOCK_GPU="${2:-${GFL_MOCK_GPU:-vega64}}"
 PORT="${3:-${PORT:-8765}}"
 chmod +x "$HERE"/dev/mock/bin/* "$HERE"/bin/gfl-api 2>/dev/null || true
 export PATH="$HERE/dev/mock/bin:$PATH"
-export GFL_MEDIUM="$HERE/dev/mock/usb"              # stands in for the USB stick
+export GFL_MEDIUM="${GFL_MOCK_USB:-$HERE/dev/mock/usb}"              # stands in for the USB stick
 mkdir -p "$GFL_MEDIUM/flash/video"
 rm -f "$GFL_MEDIUM"/.mock-chip.rom*                 # each session starts with a factory chip
 if [ "${GFL_MOCK_MEDIA:-usb}" = dvd ]; then

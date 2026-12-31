@@ -157,13 +157,16 @@ dev/run-gui-dev.sh PC none                # unsupported machine
 GFL_MOCK_FAIL=write dev/run-gui-dev.sh    # make the Boot ROM write fail
 GFL_MOCK_DRIFT=1 dev/run-gui-dev.sh       # NVRAM changes between reads → stale-backup path
 GFL_MOCK_LOCKED=1 dev/run-gui-dev.sh      # chip write-protected like a normal cMP boot
+GFL_MOCK_VBIOS=roms/ORIG/M5100.rom dev/run-gui-dev.sh iMac12,2 m6100   # what "Back Up" reads from the card
+GFL_MOCK_USB=/tmp/usb dev/run-gui-dev.sh  # keep the simulated USB somewhere else
 GFL_MOCK_MEDIA=dvd dev/run-gui-dev.sh iMac12,2 wx4150   # started from a DVD: memory only + Save to USB
                                           # (simulated drives land in dev/mock/drives/)
 ```
 
 `dev/screenshots.py` regenerates the README screenshots (`docs/screenshots/`) from these
 simulated machines using Playwright and an installed Edge/Chrome
-(`pip install playwright`, then `py dev/screenshots.py`).
+(`pip install playwright`, then `py dev/screenshots.py`). Set `CHROME` to use another
+Chromium. The Advanced page needs `roms/` and `vendor/vbiosinsert/`.
 
 The simulated chip remembers writes (`dev/mock/usb/.mock-chip.rom`), so flash → restore
 round-trips behave like the real thing.

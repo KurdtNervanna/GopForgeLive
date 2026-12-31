@@ -20,7 +20,7 @@ also bundles the following, each under its own license.
 
 **Not included:** dosdude1's macOS `DXEInject` (GopForge-Live uses the Linux build of the
 same engine instead), any Apple firmware, and the 144.0.0.0.0 Boot ROM templates used by
-**Firmware Update**. You copy Borowski's `templates.zip` from the
+**4,1→5,1 Crossflash**. You copy Borowski's `templates.zip` from the
 [MacRumors guide](https://forums.macrumors.com/threads/guide-how-to-rebuild-update-mac-pro-4-1-5-1-bootrom-with-template-files.2437082/)
 to the USB yourself.
 

@@ -7,6 +7,8 @@ auto-launches the wizard — no shell command, no separate bundle copy.
 # on a Linux host / WSL:
 ./tools/fetch-vendor.sh
 ./tools/fetch-roms.sh
+./tools/vbiosinsert-linux/build.sh        # vBiosInsert.sh + its Linux tools (Advanced page)
+sudo ./tools/dxeinject-linux/build.sh     # Linux injector (Boot ROM patching)
 sudo apt-get install -y dmg2img fatresize gdisk   # dmg convert + FAT grow + GPT
 ./flash-usb/get-base-image.sh            # downloads the .dmg and converts → raw .img
 sudo ./tools/remaster-image.sh --img flash-usb/NOVEMBER_BLUES.img --out flash-usb/gopforge-live.img
@@ -29,7 +31,8 @@ sudo ./tools/remaster-image.sh --img flash-usb/NOVEMBER_BLUES.img --out flash-us
   directory as an overlay. Instead of unpacking and resquashing the multi-GB base
   filesystem, we build one small **additive module** `zz-gopforge.squashfs` and drop
   it into `live/`. It overlays these new files onto the running system:
-  - `/opt/gopforge-live/…` — the wizard, ROM library, `vendor/gopforge`, and a
+  - `/opt/gopforge-live/…` — the app and wizard, ROM library, `vendor/` (GopForge, the Linux
+    injector, `vbios-strip`, `vBiosInsert.sh`), and a
     static `bin/jq` (so matrix matching works even if the base OS lacks jq).
   - `/etc/systemd/system/gopforge.service` (+ a `multi-user.target.wants` symlink) —
     launches `bin/autostart.sh` on **tty1**.
@@ -41,7 +44,8 @@ sudo ./tools/remaster-image.sh --img flash-usb/NOVEMBER_BLUES.img --out flash-us
 
 Root on Linux, plus `losetup`, `mksquashfs` (`squashfs-tools`), `rsync`, `blkid`,
 `mount`. `curl` is used to fetch a static `jq` for the image (optional). Prepare the
-checkout first with `fetch-vendor.sh` + `fetch-roms.sh`.
+checkout first with the four commands above. A missing tool only gives a warning, and the
+feature that needs it is then unavailable.
 
 ## Options
 

@@ -19,7 +19,7 @@ Built for two kinds of Mac, and nothing else:
 > appears, so you can flash the card with the screen working. See
 > [Swapped the GPU in an iMac?](#swapped-the-gpu-in-an-imac-flash-it-here-first)
 
-> **Status: `0.6.0`.**
+> **Status: `0.6.0`** ([what's new](CHANGELOG.md))**.**
 >
 > - **iMac graphics firmware: out of beta.** A user has successfully updated an RX 480
 >   in an iMac11,1 with it. Other cards use the same steps but
@@ -30,6 +30,8 @@ Built for two kinds of Mac, and nothing else:
 >   template's stores and checksums), but no Boot ROM flash has been confirmed on real
 >   hardware yet. Follow [docs/TESTING.md](docs/TESTING.md) and don't flash a Mac you
 >   can't recover.
+> - **Firmware you build on the Advanced page: untested on real cards.** Flashing it needs
+>   Expert Mode.
 > - **DVD:** boots and saves to USB in a virtual machine; not yet tried in a real Mac's drive.
 
 GopForge-Live is a guided app (with a text-mode fallback) that runs inside the
@@ -53,7 +55,8 @@ GPU:
 1. Download from [**Releases**](https://github.com/KurdtNervanna/GopForgeLive/releases):
    - **USB stick (recommended):** `gopforge-live-<version>.img.xz`. Write it to a stick of
      2 GB or more with [balenaEtcher](https://etcher.balena.io/), which reads the `.xz`
-     directly. This erases the stick.
+     directly. This erases the stick, so if you're updating, copy the `gopforge-live`
+     folder with your backups off it first.
    - **DVD:** `gopforge-live-<version>.iso` to burn from Windows or Linux, or
      `gopforge-live-<version>.dmg` to burn on a Mac. It's about 1 GB, so use a DVD±R (a
      700 MB CD is too small).
@@ -104,8 +107,8 @@ is fitted. As a last resort, GRML-FLASH accepts SSH over Ethernet (see its
 
 The USB boots straight into a full-screen, macOS-style app (Firefox kiosk + a local
 Python backend over the same engine as the text wizard): a device overview, guided
-**Add GOP cMP**, **4,1→5,1 Crossflash** and **Graphics Card** flows with live progress, backups, the ROM library
-and an activity log. It falls back to the text wizard automatically if graphics can't
+**Add GOP cMP**, **4,1→5,1 Crossflash** and **Graphics Card** flows with live progress,
+backups, the ROM library, an activity log, and an **Advanced** page for firmware builders. It falls back to the text wizard automatically if graphics can't
 start. See [docs/GUI.md](docs/GUI.md) — including `dev/run-gui-dev.sh`, which runs the
 app against simulated hardware on any Linux/WSL box.
 
@@ -138,6 +141,11 @@ Also on the stick:
 |---|---|
 | ![iMac12,2 overview in light mode](docs/screenshots/overview-imac-light.png) | ![Firmware ranked for the iMac's display and card](docs/screenshots/gpu-firmware.png) |
 | **Overview** (light mode) — the model, display type and card are detected. | **Firmware** — ranked for this exact iMac and card (EnableGop first); anything that can't work is locked. |
+
+| Advanced — for people who build firmware | |
+|---|---|
+| ![The Advanced page, locked behind a warning](docs/screenshots/advanced-locked.png) | ![EnableGop added to a library file](docs/screenshots/advanced-build.png) |
+| **Locked by default** — it points everyone else to Graphics Card. | **Build** — strips if needed, adds EnableGop and checks the new file. |
 
 <sub>Screenshots are of the real app running on its built-in simulated hardware
 (`dev/run-gui-dev.sh`), captured with `py dev/screenshots.py`.</sub>
@@ -178,7 +186,10 @@ older crossflashes leave behind. You can add EnableGop in the same step.
 ### iMac 2009–2011 — graphics firmware (MXM upgrades)
 
 The app picks firmware for your exact iMac and card from the
-[IMAC-EFI-BOOT-SCREEN](https://github.com/Ausdauersportler/IMAC-EFI-BOOT-SCREEN) library.
+[IMAC-EFI-BOOT-SCREEN](https://github.com/Ausdauersportler/IMAC-EFI-BOOT-SCREEN) library
+by Ausdauersportler. His files are included exactly as he published them: every build
+compares them byte for byte, and a daily check opens an issue here when he changes them, so
+the next release can pick them up.
 
 - **EG** is GOP firmware with the EnableGop driver built in. It's the only kind that shows
   the Mac boot picker by itself, so the app recommends it first. eDP and LVDS versions
@@ -282,10 +293,13 @@ bin/gopwizard.sh        # text wizard (whiptail; falls back to plain prompts)
 bin/gfl-api             # JSON API over the engine (used by the GUI)
 gui/                    # graphical app: server.py, session.sh, static/ SPA, firefox/ prefs
 dev/                    # run-gui-dev.sh + mock hardware for developing off-Mac
-bin/lib/                # ui, detect, library, vbios, bootrom, safety
+bin/lib/                # ui, detect, library, vbios (+ vbios_check.py), bootrom, safety
 catalog/                # imac-boot-screen-matrix.json + SCHEMA.md (model/panel/memory rules)
 docs/                   # INSTALL / TESTING / WORKFLOW / RECOVERY / GUI / REMASTER
-tools/                  # fetch-*, dxeinject-linux, remaster-image, make-iso, build-release, release-check
+tools/                  # fetch-*, dxeinject-linux, vbiosinsert-linux, remaster-image, make-iso, build-release,
+                        #   release-check, check-roms (library = upstream's?), rom-updates (daily check)
+.github/workflows/      # release.yml (builds the images), rom-updates.yml (daily check for new ROMs)
+CHANGELOG.md            # what's new; the release notes are taken from it
 flash-usb/              # Windows/macOS/Linux USB writers + base-image fetcher
 vendor/gopforge/        # populated by tools/fetch-vendor.sh (not committed)
 vendor/vbios-strip/     # Ausdauersportler's stripper (GPL-3.0, populated by tools/fetch-roms.sh, not committed)
@@ -309,6 +323,7 @@ The manual steps it automates:
 ```bash
 ./tools/fetch-vendor.sh                 # GopForge + EnableGop tooling
 ./tools/fetch-roms.sh                   # the whole IMAC-EFI-BOOT-SCREEN vBIOS library
+./tools/vbiosinsert-linux/build.sh      # vBiosInsert.sh + its Linux tools (Advanced page)
 sudo ./tools/dxeinject-linux/build.sh   # Linux DXEInject (Boot ROM patching on the USB)
 ./flash-usb/get-base-image.sh           # download the GRML-FLASH base image
 sudo ./flash-usb/write-image-linux.sh <image.img> /dev/sdX      # Linux
@@ -362,6 +377,9 @@ See [docs/INSTALL.md](docs/INSTALL.md) and [docs/WORKFLOW.md](docs/WORKFLOW.md).
   VRAM). A ✗ from a method the model *forbids* (e.g. **EG2 white-screens on iMac10,1
   A1312**) is **hard-blocked**. Where `dmidecode` is ambiguous (iMac10,1 A1311 vs
   A1312) the wizard asks which model you have first.
+- Firmware built on the **Advanced** page is untested, so it's stricter: it can be flashed
+  only in Expert Mode, onto a card with the same PCI ID, with that card's backup already on
+  a USB drive. A file that was only stripped can't be flashed at all.
 - BootROM writes require a **double confirmation**; GopForge itself refuses to
   patch anything that isn't a MacPro4,1/5,1 image. A patched BootROM may differ from
   the backup **only inside the DXE volume** — NVRAM, serial/board data, microcode and
@@ -373,8 +391,10 @@ See [docs/INSTALL.md](docs/INSTALL.md) and [docs/WORKFLOW.md](docs/WORKFLOW.md).
 ## Credits
 
 Builds on [Ausdauersportler/GRML-FLASH](https://github.com/Ausdauersportler/GRML-FLASH),
+Ausdauersportler's [IMAC-EFI-BOOT-SCREEN](https://github.com/Ausdauersportler/IMAC-EFI-BOOT-SCREEN)
+library and `vbios-strip`,
 [KurdtNervanna/GopForge](https://github.com/KurdtNervanna/GopForge),
-acidanthera's EnableGop, dosdude1's DXEInject, and
+EnableGop and `vBiosInsert.sh` by Mike Beaton from acidanthera's OpenCore, dosdude1's DXEInject, and
 [LongSoft/UEFITool](https://github.com/LongSoft/UEFITool) (the engine behind the Linux
 injector, BSD-2-Clause). Not affiliated with Apple. Bundled third-party components and
 their licenses: [THIRD-PARTY.md](THIRD-PARTY.md).

@@ -4,9 +4,9 @@ simulated hardware — nothing real is touched.
 
 Needs: WSL (or Linux) for dev/run-gui-dev.sh, and Playwright for Python driving an
 installed Edge/Chrome:   pip install playwright
-Usage (from the repo root on Windows):   py dev/screenshots.py
+Usage (from the repo root on Windows):   py dev/screenshots.py [macpro] [imac]
 """
-import subprocess, sys, time, urllib.request
+import os, subprocess, sys, time, urllib.request
 from pathlib import Path
 from playwright.sync_api import sync_playwright
 
@@ -27,8 +27,8 @@ def sh(cmd: str, background: bool = False):
 
 
 def serve(model: str, gpu: str):
-    sh("pkill -f 'gui/serve[r].py'; rm -rf dev/mock/usb/gopforge-live")
-    proc = sh(f"GFL_MOCK_FAST=1 bash dev/run-gui-dev.sh {model} {gpu}", background=True)
+    stop()
+    proc = sh(f"GFL_MOCK_USB=$(mktemp -d) GFL_MOCK_FAST=1 bash dev/run-gui-dev.sh {model} {gpu}", background=True)
     for _ in range(60):
         try:
             urllib.request.urlopen(URL + "api/ping", timeout=1)
@@ -39,7 +39,7 @@ def serve(model: str, gpu: str):
 
 
 def stop():
-    sh("pkill -f 'gui/serve[r].py'; rm -rf dev/mock/usb/gopforge-live")
+    sh("pkill -f 'gui/serve[r].py --port 8765 '")
 
 
 # The README says these come from simulated hardware, so the "Demo" badges are
@@ -74,9 +74,7 @@ def act(page, a: str):
     page.locator(f'[data-act="{a}"]:not([disabled])').first.click()
 
 
-def run(browser):
-    OUT.mkdir(parents=True, exist_ok=True)
-
+def macpro(browser):
     print("Mac Pro 5,1 + Radeon RX Vega 64")
     serve("MacPro5,1", "vega64")
     page = browser.new_page(viewport=VIEW, device_scale_factor=2, color_scheme="dark")
@@ -96,6 +94,8 @@ def run(browser):
     shot(page, "backups")
     page.close(); stop()
 
+
+def imac(browser):
     print("iMac12,2 (27-inch) + Radeon Pro WX 7100 Mobile")
     serve("iMac12,2", "wx7100")
     page = browser.new_page(viewport=VIEW, device_scale_factor=2, color_scheme="light")
@@ -108,17 +108,29 @@ def run(browser):
         act(page, "toggle-theme")
     act(page, "gpu-next"); page.wait_for_selector('[data-act="gpu-rom"]')
     shot(page, "gpu-firmware")
+    page.goto(URL + "#/advanced"); page.wait_for_selector('[data-act="adv-unlock"]')
+    shot(page, "advanced-locked", top=True)
+    act(page, "adv-unlock"); page.wait_for_selector("#confirm-field")
+    page.type("#confirm-field", "I BUILD FIRMWARE"); page.wait_for_timeout(3300)
+    page.locator("#confirm-go").click(); page.wait_for_selector("#adv-q")
+    page.fill("#adv-q", "M5100-Elpida-GOP"); page.wait_for_timeout(300); act(page, "adv-pick")
+    act(page, "adv-build"); page.wait_for_selector(".file-card", timeout=30000)
+    shot(page, "advanced-build", top=True)
     page.close(); stop()
 
 
 if __name__ == "__main__":
     with sync_playwright() as p:
         try:
-            browser = p.chromium.launch(channel="msedge")
+            browser = (p.chromium.launch(executable_path=os.environ["CHROME"]) if os.environ.get("CHROME")
+                       else p.chromium.launch(channel="msedge"))
         except Exception:
             browser = p.chromium.launch(channel="chrome")
         try:
-            run(browser)
+            OUT.mkdir(parents=True, exist_ok=True)
+            for name, take in {"macpro": macpro, "imac": imac}.items():
+                if len(sys.argv) < 2 or name in sys.argv[1:]:
+                    take(browser)
         finally:
             browser.close(); stop()
     print(f"saved to {OUT}")
