@@ -205,22 +205,21 @@ cmd_plan() { # gpu_index [model_key]
   local dev="${GFL_GPU_DEVICE[$gi]}" name="${GFL_GPU_NAME[$gi]}" cards="[]" card
   while IFS= read -r card; do
     [ -n "$card" ] || continue
-    local roms="[]" file method panel mem vram note abs marker level text rank forb
-    while IFS=$'\x1f' read -r file method panel mem vram note; do   # 0x1f: see library.sh
+    local roms="[]" file method panel mem vram note picker romdev abs marker level text rank forb
+    while IFS=$'\x1f' read -r file method panel mem vram note picker romdev; do   # 0x1f: see library.sh
       abs="$(resolve_rom "$file" || true)"
-      marker="$(_rom_marker "$method" "$panel")"
+      marker="$(_rom_marker "$method" "$panel" "$picker" "$romdev" "$dev")"
       case "$marker" in ✓*) level=ok;; ⚠*) level=warn;; ✗*) level=bad;; *) level=info;; esac
       text="${marker#* }"
       forb=false; case ",$GFL_FORBID," in *",$method,"*) forb=true;; esac
-      rank=5; case "$method" in gop) rank=0;; eg2|eg91) rank=1;; eg) rank=2;; uga) rank=3;; esac
-      case "$level" in bad) rank=$((rank+10));; warn) rank=$((rank+5));; esac
+      rank="$(_rom_rank "$method" "$marker")"
       [ -n "$abs" ] || rank=$((rank+50))
       roms="$(jq -c --arg f "$file" --arg m "$method" --arg p "$panel" --arg me "$mem" \
         --arg v "$vram" --arg no "$note" --arg a "$abs" --arg l "$level" --arg t "$text" \
         --argjson r "$rank" --argjson fb "$forb" \
         '. + [{file:$f, method:$m, panel:$p, mem:$me, vram:$v, note:$no, path:$a,
                present:($a!=""), marker:{level:$l, text:$t}, forbidden:$fb, rank:$r}]' <<<"$roms")"
-    done < <(jq -r '.roms[] | [.file, (.method//""), (.panel//""), (.mem//""), (.vram//""), (.note//"")] | join("\u001f")' <<<"$card")
+    done < <(jq -r '.roms[] | [.file, (.method//""), (.panel//""), (.mem//""), (.vram//""), (.note//""), (.picker//""|tostring), (.device//"")] | join("\u001f")' <<<"$card")
     cards="$(jq -c --argjson c "$card" --argjson r "$roms" --arg bl "$(card_backlight_addon "$card")" \
       '. + [{name:$c.name, family:($c.family//""), notes:($c.notes//""), lvds:($c.lvds//null),
              hot:($c.hot//false), memory_variants:($c.memory_variants//false),

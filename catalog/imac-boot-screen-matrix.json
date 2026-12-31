@@ -1,15 +1,15 @@
 {
-  "matrix_version": "0.3.0",
-  "updated": "2026-10-03",
+  "matrix_version": "0.4.0",
+  "updated": "2026-12-31",
   "source": "https://github.com/Ausdauersportler/IMAC-EFI-BOOT-SCREEN (GPL-3.0)",
-  "note": "ROM file paths are relative to the roms/ library populated by tools/fetch-roms.sh (packed .rom.zip entries are unzipped to .rom). Method ranking for recommendation: gop > eg2 > eg > uga, subject to model_rules constraints. Auto-flash is never blind: the wizard shows candidates and requires a backup + explicit confirm.",
+  "note": "ROM file paths are relative to the roms/ library populated by tools/fetch-roms.sh (packed .rom.zip entries are unzipped to .rom). roms/EG/ holds upstream's EnableGop/<iMac model>/ folders, flattened. Only EnableGop firmware (eg, eg91) carries the driver that shows the Mac boot picker, so ranking is eg/eg91 > eg2 > gop > uga, subject to model_rules constraints. Auto-flash is never blind: the wizard shows candidates and requires a backup + explicit confirm.",
 
   "methods": {
-    "gop":  "Native UEFI GOP boot screen (best where supported).",
-    "eg2":  "EnableGop2 injected vBIOS. Does NOT work on iMac10,1 A1312 (white screen).",
-    "eg":   "EnableGop injected vBIOS. Works on ALL supported iMac models.",
+    "gop":  "AMD's UEFI GOP driver only. No Mac boot picker by itself: needs OpenCore, or EnableGop in the iMac's own firmware.",
+    "eg2":  "Apple's EG2 driver. Needs CoreEG2 + EDIDParser in the iMac's firmware, in the vBIOS or in OpenCore to show the boot picker. Does NOT work on iMac10,1 A1312 (white screen).",
+    "eg":   "GOP plus the EnableGop driver: shows the Mac boot picker by itself. eDP and LVDS versions are not interchangeable.",
     "eg91": "EnableGop91 variant required by iMac9,1 (LVDS). Named *EnableGop91* / *LVDS*.",
-    "uga":  "Legacy UGA boot screen (oldest method).",
+    "uga":  "Legacy UGA boot screen (oldest method). HDMI output only, not the internal display.",
     "lvds": "LVDS-panel variant (iMac9,1 and iMac10,1 A1311). Polaris/GCN4 lack LVDS hardware."
   },
 
@@ -41,6 +41,7 @@
         {"file": "EG2/M4000-EG2_adj.rom", "method": "eg2"},
         {"file": "EG/M4000-EnableGop.rom", "method": "eg"},
         {"file": "EG/M4000-EnableGop-LVDS.rom", "method": "eg", "panel": "lvds"},
+        {"file": "EG/M4000-EnableGop91-LVDS.rom", "method": "eg91", "panel": "lvds"},
         {"file": "UGA/M4000_EBC.rom", "method": "uga"}
       ],
       "notes": "Good low-power card, works down to iMac9,1."
@@ -57,6 +58,9 @@
         {"file": "EG2/M5100-ElpidaSamsung-EG2_adj.rom", "method": "eg2", "mem": "Elpida/Samsung"},
         {"file": "EG2/M5100-HynixAFR-EG2_adj.rom", "method": "eg2", "mem": "HynixAFR"},
         {"file": "EG2/M5100-HynixBFR-EG2_adj.rom", "method": "eg2", "mem": "HynixBFR"},
+        {"file": "EG/M5100-EnableGop_Elpida.rom", "method": "eg", "mem": "Elpida"},
+        {"file": "EG/M5100-EnableGop_HynixAFR.rom", "method": "eg", "mem": "HynixAFR"},
+        {"file": "EG/M5100-EnableGop_HynixBFR.rom", "method": "eg", "mem": "HynixBFR"},
         {"file": "EG/M5100-EnableGop-LVDS.rom", "method": "eg", "panel": "lvds"},
         {"file": "EG/M5100-EnableGop91-LVDS.rom", "method": "eg91", "panel": "lvds"},
         {"file": "EG/M5100-EnableGop91-LVDS-HynixAFR.rom", "method": "eg91", "panel": "lvds", "mem": "HynixAFR"},
@@ -126,7 +130,7 @@
         {"file": "GOP/W6170M-GOP.rom", "method": "gop"},
         {"file": "GOP/W6170M-4GB-GOP.rom", "method": "gop", "vram": "4GB"},
         {"file": "EG2/W6170M-EG2_adj.rom", "method": "eg2"},
-        {"file": "EG2/W6170M-4GB-EFI_adj.rom", "method": "eg2", "vram": "4GB"},
+        {"file": "EG2/W6170M-4GB-EFI_adj.rom", "method": "eg2", "vram": "4GB", "picker": true},
         {"file": "EG/W6170M-EnableGop.rom", "method": "eg"},
         {"file": "EG/W6170M-EnableGop91-LVDS.rom", "method": "eg91", "panel": "lvds"}
       ],
@@ -144,9 +148,9 @@
       "name": "AMD FirePro S7100X (Tonga, GCN3)", "family": "GCN3", "backlight_addon": true,
       "match": {"device": ["6930", "6939"], "name_globs": ["S7100"]},
       "roms": [
-        {"file": "GOP/S7100X-6930-LVTMA-GOP.rom", "method": "gop"},
-        {"file": "EG2/S7100X-6930-LVTMA-EG2_adj.rom", "method": "eg2"},
-        {"file": "EG/S7100X-6939-LVTMA-EnableGop.rom", "method": "eg"}
+        {"file": "GOP/S7100X-6930-LVTMA-GOP.rom", "method": "gop", "device": "6930"},
+        {"file": "EG2/S7100X-6930-LVTMA-EG2_adj.rom", "method": "eg2", "device": "6930"},
+        {"file": "EG/S7100X-6939-LVTMA-EnableGop.rom", "method": "eg", "device": "6939"}
       ]
     },
     {
@@ -248,6 +252,15 @@
         {"file": "EG/RX5500XT-4GB-EnableGop.rom", "method": "eg", "vram": "4GB"}
       ],
       "notes": "Navi. In macOS, brightness control needs the legacy-vBIOS SSDT/DeviceProperties mod (upstream README, note 4); on 27-inch iMacs the boot screen also needs the backlight add-on."
+    },
+    {
+      "name": "AMD Radeon RX6600M (Navi 23)", "family": "RDNA2",
+      "match": {"device": ["73ff"], "name_globs": ["RX6600M", "6600M"]},
+      "lvds": false,
+      "roms": [
+        {"file": "EG/RX6600M-248928-EnableGop.rom", "method": "eg"}
+      ],
+      "notes": "New upstream (Dec 2026). The internal screen can stay dark until the login screen: the firmware can't switch its backlight on. Not every board boots in an iMac12,2 (a GM-6600M Ver. 2.0 didn't, an EM23G V1.1 did). Have a clip programmer ready."
     },
     {
       "name": "AMD Radeon Pro M370 (Strato/Cape Verde)", "family": "GCN1",

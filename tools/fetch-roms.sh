@@ -19,6 +19,13 @@ REF="${IMAC_ROMS_REF:-main}"
 
 # Which upstream folders hold flashable/reference ROMs.
 METHODS=(GOP EG EG2 UGA LVDS ORIG Apple)
+# Since Dec 2026 upstream keeps the EnableGop ROMs in EnableGop/<iMac model>/ instead of
+# EG/. File names are unique across those folders, so they still land flat in roms/EG/.
+src_dirs() { # method -> existing upstream folders
+  local d
+  if [ "$1" = EG ]; then set -- EG EnableGop; fi
+  for d in "$@"; do if [ -d "$VENDOR/$d" ]; then printf '%s\n' "$VENDOR/$d"; fi; done
+}
 
 say() { printf '» %s\n' "$*"; }
 
@@ -39,24 +46,35 @@ vBIOS ROMs in this folder come from:
   https://github.com/Ausdauersportler/IMAC-EFI-BOOT-SCREEN  (GPL-3.0)
 They are redistributed under the GPL-3.0 (see UPSTREAM-LICENSE), separate from
 GopForge-Live's own MIT license. Fetched $(date -u +%Y-%m-%dT%H:%MZ) at ref $REF.
-Folders: GOP (native GOP), EG (EnableGop), EG2 (EnableGop2), UGA (legacy),
+Folders: GOP (GOP only), EG (GOP + EnableGop), EG2 (Apple EG2), UGA (legacy),
 LVDS (LVDS-panel GOP), ORIG (untouched dumps), Apple (original Apple cards).
 EOF
 
 for m in "${METHODS[@]}"; do
-  [ -d "$VENDOR/$m" ] || continue
+  mapfile -t dirs < <(src_dirs "$m")
+  [ "${#dirs[@]}" -gt 0 ] || { echo "✗ upstream has no $m folder any more — update METHODS/src_dirs in $0" >&2; exit 1; }
   mkdir -p "$ROMS/$m"
-  # loose .rom
-  find "$VENDOR/$m" -maxdepth 1 -type f -iname '*.rom' -exec cp -f {} "$ROMS/$m/" \;
+  # loose .rom ("._*" are macOS metadata, not firmware)
+  find "${dirs[@]}" -type f -iname '*.rom' ! -name '._*' -exec cp -f {} "$ROMS/$m/" \;
   # zipped .rom.zip -> extract the .rom inside
-  local_zip=0
   while IFS= read -r z; do
-    [ -n "$z" ] || continue
-    unzip -o -j -q "$z" -d "$ROMS/$m/" '*.rom' 2>/dev/null || unzip -o -j -q "$z" -d "$ROMS/$m/" 2>/dev/null || true
-    local_zip=$((local_zip+1))
-  done < <(find "$VENDOR/$m" -maxdepth 1 -type f -iname '*.rom.zip')
+    unzip -o -j -q "$z" '*.rom' -d "$ROMS/$m/" || { echo "✗ couldn't unpack $z" >&2; exit 1; }
+  done < <(find "${dirs[@]}" -type f -iname '*.rom.zip' ! -name '._*')
+  find "$ROMS/$m" -type f -name '._*' -delete          # the zips carry __MACOSX/._* entries
   say "$m: $(find "$ROMS/$m" -type f -iname '*.rom' | wc -l | tr -d ' ') roms"
 done
+
+# Everything the catalog recommends must really be there: a renamed upstream file would
+# otherwise just disappear from the app.
+if command -v python3 >/dev/null 2>&1; then
+  python3 - "$HERE/catalog/imac-boot-screen-matrix.json" "$ROMS" <<'PY'
+import json, os, sys
+cards = json.load(open(sys.argv[1], encoding="utf-8"))["cards"]
+missing = sorted({r["file"] for c in cards for r in c["roms"] if not os.path.isfile(os.path.join(sys.argv[2], r["file"]))})
+if missing:
+    sys.exit("✗ in the catalog but not in the library (renamed upstream?):\n  " + "\n  ".join(missing))
+PY
+fi
 
 # 3. build index.json (device id read from each ROM's PCIR)
 say "indexing device ids from ROM binaries …"

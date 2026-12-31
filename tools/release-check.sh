@@ -73,11 +73,15 @@ MOD="$TMP/module"; mkdir -p "$MOD"
 mount -o ro,loop "$LIVE/zz-gopforge.squashfs" "$MOD"
 O="$MOD/opt/gopforge-live"
 check "app version is $VERSION" grep -q "^GFL_VERSION=\"$VERSION\"" "$O/bin/lib/bootstrap.sh"
-for f in bin/gopwizard.sh bin/gfl-api bin/autostart.sh bin/jq bin/lib/storage.sh gui/server.py gui/session.sh \
+for f in bin/gopwizard.sh bin/gfl-api bin/autostart.sh bin/jq bin/lib/storage.sh gui/server.py gui/session.sh gui/firefox/user.js gui/firefox/userChrome.css \
          catalog/imac-boot-screen-matrix.json THIRD-PARTY.md vendor/gopforge/gopforge.sh; do
   check "has $f" test -e "$O/$f"
 done
 check "ROM library present (100+ ROMs)" bash -c "[ \$(find '$O/roms' -iname '*.rom' | wc -l) -ge 100 ]"
+check "every ROM in the catalog is in the library" python3 -c 'import json,os,sys
+o=sys.argv[1]; m=json.load(open(o+"/catalog/imac-boot-screen-matrix.json",encoding="utf-8"))
+sys.exit(any(not os.path.isfile(o+"/roms/"+r["file"]) for c in m["cards"] for r in c["roms"]))' "$O"
+none "no macOS metadata files among the ROMs" "$O/roms" -name '._*'
 check "EnableGop drivers cached for offline use" test -f "$O/vendor/gopforge/tools/EnableGop.ffs"
 check "Linux injector + its licenses present" bash -c "[ -x '$O/vendor/dxeinject-linux/dxeinject.bin' ] && ls '$O/vendor/dxeinject-linux/licenses/'*.copyright"
 rc=0; "$O/vendor/dxeinject-linux/dxeinject" >/dev/null 2>&1 || rc=$?

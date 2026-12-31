@@ -42,18 +42,21 @@ list of the ROMs that upstream ships.
 
 | field | meaning |
 |-------|---------|
-| `file` | path under `roms/` (`EG2/…`, `GOP/…`; packed `.rom.zip` is unzipped to `.rom` by `fetch-roms.sh`) |
+| `file` | path under `roms/` (`EG2/…`, `GOP/…`; `EG/…` holds upstream's `EnableGop/<iMac model>/` folders, flattened; packed `.rom.zip` is unzipped to `.rom` by `fetch-roms.sh`) |
 | `method` | `gop` \| `eg2` \| `eg` \| `eg91` \| `uga` |
 | `panel` | `lvds` when it's the LVDS-panel variant |
 | `mem` | memory vendor (`HynixAFR`, `Elpida`, …) — must match the card's VRAM |
 | `vram` | `alt` / `4GB` strap variant |
+| `device` | PCI device id the ROM is built for, when a card comes with more than one; a mismatch is a ⚠ |
+| `picker` | true for an EG2 ROM that has CoreEG2 + EDIDParser inside, so it shows the boot picker by itself |
 | `note` | free text (e.g. subsystem id) |
 
 ## Ranking + safety (`bin/lib/library.sh`)
 
-- Recommendation order: `gop > eg2/eg91 > eg > uga`, then demoted by the model marker.
-- Each ROM is marked **✓ suitable / ⚠ caution / ✗ won't work** against the model
-  profile (forbidden method, missing LVDS, wrong EnableGop variant, unneeded LVDS ROM).
+- Recommendation order: `eg/eg91 > eg2 > gop > uga`, then demoted by the model marker. Only
+  firmware that shows the boot picker by itself is marked ✓ and recommended.
+- Each ROM is marked **✓ suitable / · usable, see note / ⚠ caution / ✗ won't work** against the model
+  profile (forbidden method, missing LVDS, wrong EnableGop variant, unneeded LVDS ROM, eDP ROM on an LVDS iMac, other PCI id).
 - Only ROMs actually present in `roms/` are listed. A full-library browser is always
   available as an expert escape hatch.
 - The wizard never flashes without a verified backup + explicit confirm; it will *warn*
