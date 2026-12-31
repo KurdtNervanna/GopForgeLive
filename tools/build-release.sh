@@ -136,6 +136,7 @@ memory until you choose **Save to USB…** (sidebar, or the text wizard's menu) 
 a FAT32 or exFAT USB drive. Nothing is flashed until your backups are saved there.
 
 Built $([ -n "${GITHUB_ACTIONS:-}" ] && echo "by GitHub Actions ")from \`$(git -C "$REPO" rev-parse --short HEAD 2>/dev/null || echo unknown)\` on GRML-FLASH $(basename "$(dirname "$GRML_FLASH_URL")").
+Graphics firmware: [IMAC-EFI-BOOT-SCREEN](https://github.com/Ausdauersportler/IMAC-EFI-BOOT-SCREEN) by Ausdauersportler, unmodified, commit \`$(git -C "$REPO/vendor/imac-efi-boot-screen" rev-parse HEAD)\`.
 
 ### SHA-256
 \`\`\`

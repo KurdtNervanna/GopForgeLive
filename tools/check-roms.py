@@ -22,17 +22,17 @@ METHOD = {"EnableGop": "EG"}                    # upstream folder -> ours (see f
 FOLDERS = {"GOP", "EG", "EnableGop", "EG2", "UGA", "LVDS", "ORIG", "Apple"}
 
 
-def upstream(clone):
-    """{"GOP/x.rom": sha256} for every ROM in the clone's checked-out commit."""
+def upstream(clone, rev="HEAD"):
+    """{"GOP/x.rom": {sha256}} for every ROM in a commit of the clone."""
     def git(*a):
         return subprocess.run(["git", "-C", clone, *a], check=True, stdout=subprocess.PIPE).stdout
     out = {}
-    for path in git("ls-tree", "-r", "-z", "--name-only", "HEAD").decode().split("\0"):
+    for path in git("ls-tree", "-r", "-z", "--name-only", rev).decode().split("\0"):
         top, name = path.split("/")[0], path.rsplit("/", 1)[-1]
         low = name.lower()
         if top not in FOLDERS or name.startswith("._") or not low.endswith((".rom", ".rom.zip")):
             continue
-        data = git("cat-file", "blob", f"HEAD:{path}")
+        data = git("cat-file", "blob", f"{rev}:{path}")
         if low.endswith(".zip"):
             z = zipfile.ZipFile(io.BytesIO(data))
             files = [(n.rsplit("/", 1)[-1], z.read(n)) for n in z.namelist()

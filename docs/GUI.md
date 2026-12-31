@@ -61,7 +61,9 @@ firmware. This page is for people who build firmware, and opens only after typin
 
 The bundled library itself is never changed: releases ship Ausdauersportler's files exactly as
 published, and `tools/check-roms.py` fails the build if one differs or anything was added. What
-you build is saved only to your own USB drive.
+you build is saved only to your own USB drive. A daily check on GitHub
+(`.github/workflows/rom-updates.yml`) opens an issue when his files differ from those in the
+latest release; the next release build includes them.
 
 Every built file is checked again: exactly one new image holding the chosen driver, all other
 images and everything above 128 KB unchanged. That shows the file is well formed, **not** that
