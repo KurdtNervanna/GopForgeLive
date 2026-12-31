@@ -65,6 +65,9 @@ mode, a CH341A on hand, and a backup copied off the USB.
 
 ## iMac 2009–2011 (GPU firmware)
 
+Use a wired USB keyboard and mouse: Bluetooth ones don't work here
+([keyboard-only keys](INSTALL.md#before-you-start-keyboard-and-mouse)).
+
 1. **Overview** shows the right iMac model. For iMac10,1 you'll be asked for the 21.5"
    or 27" version.
 2. **Graphics Card:** the right card is preselected, and the recommended firmware

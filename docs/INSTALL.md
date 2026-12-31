@@ -10,6 +10,24 @@ Every [release](https://github.com/KurdtNervanna/GopForgeLive/releases) has thre
 
 Check a download against `SHA256SUMS.txt` from the same release.
 
+## Before you start: keyboard and mouse
+
+**Use a wired USB keyboard, and a wired USB mouse if you have one.** The USB and DVD have
+no Bluetooth support, so an Apple Magic Mouse, Magic Trackpad or wireless keyboard won't
+work in the app. (Mice and keyboards with their own USB receiver are fine.)
+
+You can do everything without a mouse:
+
+| Key | What it does |
+|---|---|
+| **Tab** / **Shift+Tab** | Move to the next / previous button; the selected one has a blue outline |
+| **Return** or **Space** | Press it |
+| **↑** / **↓** | Move through the power menu |
+| **Esc** | Close a menu or dialog |
+
+To shut down: select the power button at the top right, press **Return**, **↓**,
+**Return**, then **Return** again to confirm.
+
 ## A. USB stick (recommended)
 
 1. Write `gopforge-live-<version>.img.xz` to a USB stick of 2 GB or more with
@@ -93,7 +111,7 @@ Bump `GFL_VERSION` in `bin/lib/bootstrap.sh` (and the README status), commit, th
 a tag with the same version:
 
 ```bash
-git tag v0.5.0-beta && git push origin v0.5.0-beta
+git tag v0.6.0 && git push origin v0.6.0
 ```
 
 The workflow builds and audits the three files and publishes them as the **Latest**
