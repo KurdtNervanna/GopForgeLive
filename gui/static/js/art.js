@@ -146,7 +146,7 @@ export function gpuArt() {
 
 /** Document icon with a coloured band. kind: bootrom | patched | vbios | rom */
 export function fileArt(kind = "rom") {
-  const colors = { bootrom: "#ff9f0a", patched: "#30d158", vbios: "#bf5af2", stripped: "#64d2ff", rom: "#0a84ff" };
+  const colors = { bootrom: "#ff9f0a", patched: "#30d158", vbios: "#bf5af2", stripped: "#64d2ff", built: "#ff9f0a", rom: "#0a84ff" };
   const label = { bootrom: "ROM", patched: "GOP", vbios: "BIOS", rom: "ROM" }[kind] || "ROM";
   const g = id("fa");
   return raw(`<svg class="fc-icon" viewBox="0 0 40 48" aria-hidden="true">

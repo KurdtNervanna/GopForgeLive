@@ -81,10 +81,16 @@ check "ROM library present (100+ ROMs)" bash -c "[ \$(find '$O/roms' -iname '*.r
 check "every ROM in the catalog is in the library" python3 -c 'import json,os,sys
 o=sys.argv[1]; m=json.load(open(o+"/catalog/imac-boot-screen-matrix.json",encoding="utf-8"))
 sys.exit(any(not os.path.isfile(o+"/roms/"+r["file"]) for c in m["cards"] for r in c["roms"]))' "$O"
+HERE="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
+if python3 -B "$HERE/tools/check-roms.py" "$O/roms" "$HERE/vendor/imac-efi-boot-screen" "$O" 2>&1 | sed 's/^/      /'
+then pass "graphics firmware is byte-identical to upstream's, with nothing added"; else bad "graphics firmware differs from upstream's"; fi
 none "no macOS metadata files among the ROMs" "$O/roms" -name '._*'
 check "vbios-strip + its license present" test -f "$O/vendor/vbios-strip/LICENSE"
 if python3 -B "$O/vendor/vbios-strip/cli.py" "$O/roms/GOP/M4000-GOP.rom" --dry-run --json 2>/dev/null | grep -q '"status":"planned"'
 then pass "vbios-strip runs on a library ROM"; else bad "vbios-strip didn't run on a library ROM"; fi
+check "vBiosInsert.sh + its licenses present" bash -c "[ \$(ls '$O'/vendor/vbiosinsert/LICENSE-* | wc -l) -eq 3 ]"
+if GFL_MOCK=1 GFL_WORKDIR="$TMP/build" bash "$O/bin/gfl-api" add-enablegop GOP/M4000-GOP.rom standard 2>/dev/null </dev/null | grep -q '"built":true'
+then pass "EnableGop can be added to a library ROM"; else bad "adding EnableGop to a library ROM failed"; fi
 check "EnableGop drivers cached for offline use" test -f "$O/vendor/gopforge/tools/EnableGop.ffs"
 check "Linux injector + its licenses present" bash -c "[ -x '$O/vendor/dxeinject-linux/dxeinject.bin' ] && ls '$O/vendor/dxeinject-linux/licenses/'*.copyright"
 rc=0; "$O/vendor/dxeinject-linux/dxeinject" >/dev/null 2>&1 || rc=$?
@@ -94,7 +100,7 @@ none "no macOS DXEInject (not redistributable)" "$O" -name 'DXEInject' -type f
 none "no git metadata" "$O" -name '.git'
 none "no Python caches (they embed build paths)" "$O" \( -name '__pycache__' -o -name '*.pyc' \)
 none "no dev/mock tree" "$O" -maxdepth 1 -name dev
-none "no logs, reports or backups" "$O" \( -name '*.log' -o -path '*/Backups/*' -o -path '*/Stripped/*' -o -path '*/reports/*' -o -path '*/submissions/*' \)
+none "no logs, reports or backups" "$O" \( -name '*.log' -o -path '*/Backups/*' -o -path '*/video/Stripped/*' -o -path '*/video/Built/*' -o -path '*/reports/*' -o -path '*/submissions/*' \)
 none "no Apple firmware in the module" "$O" \( -iname '*.fd' -o -iname 'templates*.zip' -o -iname 'bootrom-*.rom' \)
 umount "$MOD"; MOD=""
 

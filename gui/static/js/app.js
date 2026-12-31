@@ -12,9 +12,10 @@ import * as rebuild from "./views/rebuild.js";
 import * as gpu from "./views/gpu.js";
 import * as backups from "./views/backups.js";
 import * as library from "./views/library.js";
+import * as advanced from "./views/advanced.js";
 import * as activity from "./views/activity.js";
 
-const VIEWS = { overview, bootrom, rebuild, gpu, backups, library, activity };
+const VIEWS = { overview, bootrom, rebuild, gpu, backups, library, advanced, activity };
 
 // ------------------------------------------------------------------ sidebar --
 function navItem(route, ic, color, label, { meta = "", locked = false } = {}) {
@@ -40,9 +41,12 @@ function sidebar() {
       ${navItem("gpu", "gpu", "purple", "Graphics Card", { locked: !(m.allow_gpu || ex || m.class === "cmp-bootrom") })}
     </div>
     <div class="nav-section"><div class="nav-title">Library</div>
-      ${navItem("backups", "archive", "blue", "Backups", { meta: S.backups?.files ? String(S.backups.files.length) : "" })}
+      ${navItem("backups", "archive", "blue", "Backups", { meta: S.backups?.files ? String(S.backups.files.filter((f) => !["stripped", "built"].includes(f.kind)).length) : "" })}
       ${navItem("library", "layers", "indigo", "ROM Library", { meta: String(st.library.roms) })}
       ${navItem("activity", "terminal", "graphite", "Activity", { meta: running ? spinner() : "" })}
+    </div>
+    <div class="nav-section"><div class="nav-title">Firmware Builders</div>
+      ${navItem("advanced", "wrench", "red", "Advanced")}
     </div>
     <div class="sidebar-foot">
       ${st.storage.kind === "usb"
@@ -204,7 +208,7 @@ document.addEventListener("input", (e) => {
   const el = e.target;
   if (!el.dataset || !el.dataset.input) return;
   if (sheetInput(el)) return;
-  if (library.onInput(el)) return;
+  if (library.onInput(el) || advanced.onInput(el)) return;
 });
 
 document.addEventListener("keydown", (e) => {

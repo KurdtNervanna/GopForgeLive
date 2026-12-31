@@ -354,18 +354,43 @@ PY
        '{ok:true, folder:$d, rom:$rom, readme:$readme, facts:$facts, destinations:$dest}'
 }
 
-# Make room for EnableGop: a stripped COPY of a library ROM or a graphics backup. Nothing
-# is flashed, and flash-gpu/restore-gpu don't accept the result: without EnableGop added
-# it is only raw material for someone building firmware.
-cmd_strip_vbios() { # library file (GOP/x.rom) | backup path
-  need source "${1:-}"
-  local src="" j reason
+# Building graphics firmware: both commands only make a new FILE from a library ROM or a
+# graphics backup. flash-gpu takes built firmware only in Expert Mode, and never a file that
+# was only stripped; restore-gpu takes neither.
+vbios_source() { # library file (GOP/x.rom) | backup path -> real path
   case "$1" in
-    */../*|../*) : ;;
-    /*) case "$1" in */video/Backups/*.rom) in_workdir "$1" && src="$1" ;; esac ;;
-    *.rom|*.ROM) [ -f "$GFL_ROMS/$1" ] && src="$GFL_ROMS/$1" ;;
+    */../*|../*) return 1 ;;
+    /*) case "$1" in */video/Backups/*.rom) in_workdir "$1" && echo "$1" ;; *) return 1 ;; esac ;;
+    *.rom|*.ROM) [ -f "$GFL_ROMS/$1" ] && echo "$GFL_ROMS/$1" ;;
+    *) return 1 ;;
   esac
-  [ -n "$src" ] || fail bad_file "not a library ROM or a graphics firmware backup: $1"
+}
+
+cmd_add_enablegop() { # source standard|direct|imac9
+  need source "${1:-}"; need variant "${2:-}"
+  case "$2" in standard|direct|imac9) : ;; *) fail usage "variant must be standard, direct or imac9" 64 ;; esac
+  local src j reason
+  src="$(vbios_source "$1")" || fail bad_file "not a library ROM or a graphics firmware backup: $1"
+  [ -f "$GFL_VBI/vBiosInsert.sh" ] && [ -f "$GFL_STRIP" ] && command -v python3 >/dev/null 2>&1 \
+    || fail no_tool "vBiosInsert.sh is not available on this USB"
+  info "Adding EnableGop ($2) to $(basename "$src")…"
+  j="$(vbios_add_enablegop "$src" "$2" "$(gfl_backup_dir video/Built)")" && [ -n "$j" ] || fail build_failed "adding EnableGop failed — see the log"
+  _log API "add-enablegop $1 $2 -> $j"
+  reason="$(jq -r '.reason // "see the log"' <<<"$j")"
+  case "$(jq -r .status <<<"$j")" in
+    built)
+      ok "saved $(jq -r '.out | split("/") | last' <<<"$j")"
+      emit --argjson j "$j" --argjson f "$(file_json "$(jq -r .out <<<"$j")")" \
+        '{ok:true, built:true, file:$f, driver:$j.driver, stripped:$j.stripped, room:$j.room}' ;;
+    refused) refuse "$(jq -r '.code // "unsupported"' <<<"$j")" "$reason" ;;
+    *) fail build_failed "adding EnableGop failed: $reason" ;;
+  esac
+}
+
+cmd_strip_vbios() { # source
+  need source "${1:-}"
+  local src j reason
+  src="$(vbios_source "$1")" || fail bad_file "not a library ROM or a graphics firmware backup: $1"
   [ -f "$GFL_STRIP" ] && command -v python3 >/dev/null 2>&1 || fail no_tool "vbios-strip is not available on this USB"
   info "Checking the structure of $(basename "$src")…"
   j="$(vbios_strip "$src" "$(gfl_backup_dir video/Stripped)")" && [ -n "$j" ] || fail strip_failed "stripping failed"
@@ -387,6 +412,17 @@ rom_method_for_file() { # relfile -> method from the matrix (first match)
   jq -r --arg f "$1" '[.cards[].roms[] | select(.file==$f) | .method][0] // empty' "$GFL_MATRIX" 2>/dev/null
 }
 
+# Firmware built on the Advanced page: override only, and stricter than library firmware,
+# because nobody has tried it on a card.
+check_built_flash() { # vendor rom backup
+  truthy "$GFL_EXPERT" || refuse expert_required "firmware you built yourself can only be flashed with Expert Mode on"
+  gfl_storage_persistent || refuse not_saved "your backup is only in memory — use Save to USB first. Expert Mode doesn't override this for firmware you built yourself"
+  [ "$1" = amd ] || refuse bad_file "this is AMD firmware"
+  python3 -B "$GFL_LIB/vbios_check.py" flashable "$2" "$3" >&2 \
+    || refuse invalid_image "this file is damaged or was made for a different card than the one backed up"
+  python3 -B "$GFL_STRIP" "$2" --check-fit >/dev/null 2>&1 || refuse invalid_image "this file's structure is damaged"
+}
+
 cmd_flash_gpu() { # amd|nvidia index romfile backup [model_key]
   need vendor "${1:-}"; need index "${2:-}"; need rom "${3:-}"; need backup "${4:-}"
   local vendor="$1" idx="$2" romrel="$3" backup="$4"
@@ -401,8 +437,11 @@ cmd_flash_gpu() { # amd|nvidia index romfile backup [model_key]
   esac
   local rom; rom="$(resolve_rom "$romrel" || true)"
   [ -n "$rom" ] || fail no_rom "ROM not found in the library: $romrel"
-  case "$(readlink -f -- "$rom")" in "$(readlink -f -- "$GFL_WORKDIR")"/video/Stripped/*)
-    refuse bad_file "stripped copies are for building firmware and can't be flashed from here" ;;
+  local work real; work="$(readlink -f -- "$GFL_WORKDIR")"; real="$(readlink -f -- "$rom")"
+  case "$real" in
+    "$work"/video/Stripped/*) refuse bad_file "this copy was only stripped; it has no EnableGop and can't be flashed from here" ;;
+    "$(readlink -f -- "$GFL_ROMS")"/*) : ;;
+    *) check_built_flash "$vendor" "$real" "$backup" ;;      # anything not from the library, wherever it was copied
   esac
   GFL_MODEL_KEY="${5:-${GFL_MAC_MODEL:-}}"; model_profile
   local m; m="$(rom_method_for_file "$romrel")"
@@ -670,9 +709,9 @@ cmd_restore_gpu() { # amd|nvidia index backup
 
 cmd_backups() {
   local rows="[]" f kind
-  for f in "$GFL_WORKDIR"/firmware/Backups/*.rom "$GFL_WORKDIR"/video/Backups/*.rom "$GFL_WORKDIR"/video/Stripped/*.rom; do
+  for f in "$GFL_WORKDIR"/firmware/Backups/*.rom "$GFL_WORKDIR"/video/Backups/*.rom "$GFL_WORKDIR"/video/Stripped/*.rom "$GFL_WORKDIR"/video/Built/*.rom; do
     [ -f "$f" ] || continue
-    case "$f" in */firmware/*) kind=bootrom;; */video/Stripped/*) kind=stripped;; *) kind=vbios;; esac
+    case "$f" in */firmware/*) kind=bootrom;; */video/Stripped/*) kind=stripped;; */video/Built/*) kind=built;; *) kind=vbios;; esac
     case "$(basename "$f")" in *-enablegop.rom) kind=patched;; esac
     rows="$(jq -c --argjson fj "$(file_json "$f")" --arg k "$kind" \
       --arg t "$(date -r "$f" '+%Y-%m-%d %H:%M' 2>/dev/null || true)" \
@@ -753,6 +792,7 @@ main() {
     restore-gpu)     cmd_restore_gpu "$@" ;;
     hw-summary)      cmd_hw_summary ;;
     gpu-submission)  cmd_gpu_submission "$@" ;;
+    add-enablegop)   cmd_add_enablegop "$@" ;;
     strip-vbios)     cmd_strip_vbios "$@" ;;
     templates)       cmd_templates ;;
     rom-identity)    cmd_rom_identity "$@" ;;

@@ -38,6 +38,12 @@ if [ -f "$HERE/vendor/vbios-strip/cli.py" ]; then
 else
   echo "! vendor/vbios-strip missing — stripping graphics firmware will be unavailable (tools/fetch-roms.sh)"
 fi
+# OpenCore's vBiosInsert.sh + its Linux tools (staged off FAT at run time)
+if [ -f "$HERE/vendor/vbiosinsert/vBiosInsert.sh" ]; then
+  mkdir -p "$TARGET/vendor"; cp -a "$HERE/vendor/vbiosinsert" "$TARGET/vendor/"
+else
+  echo "! vendor/vbiosinsert missing — adding EnableGop to graphics firmware will be unavailable (tools/vbiosinsert-linux/build.sh)"
+fi
 # Linux DXEInject (staged off FAT at run time, since FAT keeps no exec bits)
 if [ -f "$HERE/vendor/dxeinject-linux/dxeinject.bin" ]; then
   mkdir -p "$TARGET/vendor"; cp -a "$HERE/vendor/dxeinject-linux" "$TARGET/vendor/"

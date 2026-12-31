@@ -6,6 +6,7 @@
 #     model  MacPro5,1 (default) | MacPro4,1 | iMac12,2 | iMac10,1 | iMac9,1 | PC
 #     gpus   vega64 (default) | rx580 | wx4150 | m6100 | gtx680 | none | a,b list
 #   Extra knobs: GFL_MOCK_FAIL=dump|write|backup|flash  GFL_MOCK_PATCHED=1  GFL_MOCK_FAST=1
+#     GFL_MOCK_VBIOS=file  what "Back Up" reads from an AMD card (default: random bytes)
 #     GFL_MOCK_MEDIA=dvd   started from a disc: files stay in memory until "Save to USB"
 #                          (simulated drives: GFL_MOCK_DRIVES, a default one is provided)
 # Then open http://localhost:<port>/ in a browser.

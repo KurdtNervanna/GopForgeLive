@@ -51,7 +51,6 @@ export function render() {
           <div class="row">${methodBadge(m)}
             <div class="main-col"><div class="title">${romTitle(r.file)}</div><div class="subtitle mono">${r.file}</div></div>
             <span class="value">${fmtBytes(r.size)}</span>
-            ${when(!m.startsWith("eg") || m === "eg2", () => html`<button class="btn" data-act="strip" data-source="${r.file}" aria-label="Strip legacy code from ${r.file}">Strip…</button>`)}
           </div>`)}</div>`, method(m).blurb))}
   </div>`;
 }

@@ -77,6 +77,9 @@ if missing:
 PY
 fi
 
+# The library ships exactly as published: no changed, missing or extra firmware.
+if command -v python3 >/dev/null 2>&1; then python3 -B "$HERE/tools/check-roms.py" "$ROMS" "$VENDOR" || exit 1; fi
+
 # 3. upstream's legacy-code stripper, unmodified, once its own tests pass
 STRIP_SRC="$VENDOR/Tools/vbios-strip"; STRIP="$HERE/vendor/vbios-strip"
 [ -f "$STRIP_SRC/cli.py" ] || { echo "✗ upstream has no Tools/vbios-strip any more — update $0" >&2; exit 1; }

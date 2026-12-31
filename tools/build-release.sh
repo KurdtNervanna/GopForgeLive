@@ -25,7 +25,7 @@ GRML_FLASH_SHA256="${GRML_FLASH_SHA256:-1138ea67cea2bf9c3b2ec00e23e653745533f06d
 LIBDMG_REPO="https://github.com/fanquake/libdmg-hfsplus.git"
 LIBDMG_COMMIT="1cc791e4173da9cb0b0cc16c5a1aaa25d5eb5efa"
 APT_PKGS="squashfs-tools rsync gdisk fatresize dmg2img xorriso mtools dosfstools debootstrap git curl
-          ca-certificates jq python3 perl xz-utils cmake build-essential zlib1g-dev util-linux"
+          ca-certificates jq python3 perl xz-utils cmake build-essential zlib1g-dev util-linux bsdextrautils"
 
 while [ $# -gt 0 ]; do
   case "$1" in
@@ -56,7 +56,7 @@ if [ "$DEPS" = 1 ]; then
   ok "build tools installed"
   [ "$DEPS_ONLY" = 1 ] && exit 0
 fi
-for t in mksquashfs rsync sgdisk fatresize dmg2img xorriso mmd mkfs.vfat debootstrap git curl jq python3 xz cmake losetup; do
+for t in mksquashfs rsync sgdisk fatresize dmg2img xorriso mmd mkfs.vfat debootstrap git curl jq python3 xz cmake losetup hexdump; do
   command -v "$t" >/dev/null 2>&1 || die "missing tool: $t (run with --install-deps)"
 done
 
@@ -72,6 +72,8 @@ step "fetching GopForge + EnableGop tooling"
 (cd "$REPO" && bash tools/fetch-vendor.sh)
 step "fetching the IMAC-EFI-BOOT-SCREEN ROM library"
 (cd "$REPO" && bash tools/fetch-roms.sh)
+step "vBiosInsert.sh and its Linux tools"
+bash "$REPO/tools/vbiosinsert-linux/build.sh"
 step "building the Linux EnableGop injector"
 CHROOT="${CHROOT:-$WORK/bookworm}" bash "$REPO/tools/dxeinject-linux/build.sh"
 

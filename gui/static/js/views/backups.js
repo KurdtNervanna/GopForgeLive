@@ -11,7 +11,6 @@ import { macInfo } from "../macs.js";
 export const title = "Backups";
 const KIND = {
   bootrom: ["Boot ROM backup", "orange"], patched: ["Patched Boot ROM", "green"], vbios: ["Graphics firmware backup", "purple"],
-  stripped: ["Stripped copy, EnableGop not added", "blue"],
 };
 
 export async function enter() {
@@ -78,7 +77,8 @@ Object.assign(actions, {
 });
 
 export function render() {
-  const b = S.backups;
+  // files made on the Advanced page aren't backups
+  const b = S.backups && { ...S.backups, files: S.backups.files.filter((f) => KIND[f.kind]) };
   const onUsb = S.status.storage.on_usb;
   const j = myJob();
   return html`<div class="page">
@@ -103,10 +103,9 @@ export function render() {
                 <div class="subtitle">${label}${g ? ` · ${g.label}` : ""} · ${f.modified || ""} · <span class="mono" title="${f.sha256}">SHA-256 ${shortHash(f.sha256)}</span></div>
               </div>
               <span class="pill ${tone}">${fmtBytes(f.size)}</span>
-              ${when(g?.vendor === "amd", () => html`<button class="btn" data-act="strip" data-source="${f.path}">Strip…</button>`)}
               ${when(canRestore(f), () => html`<button class="btn" data-act="backups-restore" data-path="${f.path}" ${jobRunning() ? "disabled" : ""}>${icon("refresh")} Restore…</button>`)}
             </div>`;
           })}
-        </div>`, html`Folder on the USB: <span class="mono">gopforge-live/firmware/Backups</span> and <span class="mono">gopforge-live/video/Backups</span> (stripped copies: <span class="mono">video/Stripped</span>).`)}
+        </div>`, html`Folder on the USB: <span class="mono">gopforge-live/firmware/Backups</span> and <span class="mono">gopforge-live/video/Backups</span>.`)}
   </div>`;
 }

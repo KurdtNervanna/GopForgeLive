@@ -105,6 +105,12 @@ gfl_build_module() {
   else
     echo "! vendor/vbios-strip missing — stripping graphics firmware will be unavailable (run tools/fetch-roms.sh)"
   fi
+  # OpenCore's vBiosInsert.sh + its Linux tools — tools/vbiosinsert-linux/build.sh
+  if [ -f "$REPO/vendor/vbiosinsert/vBiosInsert.sh" ]; then
+    rsync -a "$REPO/vendor/vbiosinsert" "$MODROOT/opt/gopforge-live/vendor/"
+  else
+    echo "! vendor/vbiosinsert missing — adding EnableGop to graphics firmware will be unavailable (run tools/vbiosinsert-linux/build.sh)"
+  fi
   # Linux DXEInject (the macOS one can't run here) — tools/dxeinject-linux/build.sh
   if [ -f "$REPO/vendor/dxeinject-linux/dxeinject.bin" ]; then
     rsync -a "$REPO/vendor/dxeinject-linux" "$MODROOT/opt/gopforge-live/vendor/"
